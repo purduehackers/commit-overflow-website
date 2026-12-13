@@ -48,6 +48,11 @@ export const snapshot = z.object({
     owner: snow.refine((id) => !previewOwner || id === previewOwner),
     observed: z.number().int().positive(),
     handle: z.string().min(1).max(64),
+    avatarHash: z
+        .string()
+        .regex(/^(?:a_)?[a-f0-9]{32}$/)
+        .nullable()
+        .optional(),
     title: z.string().min(1).max(100),
     created: z.number().int().positive(),
     deleted: z.boolean().optional(),
@@ -124,6 +129,7 @@ export async function ingest(data: Snapshot) {
                         season: "retired:" + data.thread,
                         synced: data.observed,
                         subject: null,
+                        avatarHash: null,
                         description: "",
                         url: null,
                         title: "Removed",
@@ -167,7 +173,11 @@ export async function ingest(data: Snapshot) {
         }
         await tx
             .update(projects)
-            .set({ synced: data.observed, ...(!existing?.edited ? { title: data.title } : {}) })
+            .set({
+                synced: data.observed,
+                avatarHash: data.avatarHash,
+                ...(!existing?.edited ? { title: data.title } : {}),
+            })
             .where(eq(projects.thread, data.thread));
         const posts = normalizedPosts(data);
         await tx.delete(updates).where(eq(updates.thread, data.thread));

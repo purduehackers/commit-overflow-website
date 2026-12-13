@@ -5,7 +5,14 @@ import { projects, updates, type Project, type Post } from "./schema";
 import { SEASON, days, dayStats } from "./dates";
 export type Listing = Pick<
     Project,
-    "handle" | "title" | "description" | "url" | "thread" | "coverVersion" | "created"
+    | "handle"
+    | "avatarHash"
+    | "title"
+    | "description"
+    | "url"
+    | "thread"
+    | "coverVersion"
+    | "created"
 > & {
     posts: Post[];
     counts: number[];
@@ -24,6 +31,7 @@ async function loadProjects(handle?: string) {
         db
             .select({
                 handle: projects.handle,
+                avatarHash: projects.avatarHash,
                 title: projects.title,
                 description: projects.description,
                 url: projects.url,

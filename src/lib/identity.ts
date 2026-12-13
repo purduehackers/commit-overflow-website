@@ -105,17 +105,22 @@ export async function matchProject(userId: string, lookup = discordFor): Promise
 }
 
 // Public pages need only a local check to display the edit link. /me revalidates with ID.
-export async function isOwner(userId: string, thread: string) {
-    const rows = await database()
-        .select({ thread: projects.thread })
+export async function claimedProject(userId: string) {
+    const [owned] = await database()
+        .select({
+            thread: projects.thread,
+            handle: projects.handle,
+            avatarHash: projects.avatarHash,
+        })
         .from(account)
         .innerJoin(projects, eq(account.accountId, projects.subject))
         .where(
             and(
                 eq(account.providerId, "purduehackers"),
                 eq(account.userId, userId),
-                eq(projects.thread, thread),
+                eq(projects.season, SEASON),
+                eq(projects.retired, false),
             ),
         );
-    return rows.length === 1;
+    return owned;
 }

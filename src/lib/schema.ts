@@ -71,6 +71,7 @@ export const projects = sqliteTable(
         thread: id(),
         season: text("season").notNull(),
         discordId: text("discord_id").notNull(),
+        avatarHash: text("avatar_hash"),
         handle: text("handle").notNull(),
         title: text("title").notNull(),
         description: text("description").notNull().default(""),

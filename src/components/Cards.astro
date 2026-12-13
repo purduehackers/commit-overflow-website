@@ -16,7 +16,7 @@ const { items, day } = Astro.props;
             <Cover item={item} />
             {day ? (
                 <div class="inline">
-                    <Avatar handle={item.handle} />
+                    <Avatar project={item} />
                     <span>@{item.handle}</span>
                     <span class="white">{item.title}</span>
                 </div>
@@ -25,7 +25,7 @@ const { items, day } = Astro.props;
                     {item.title}
                     <div class="between muted">
                         <span class="inline white">
-                            <Avatar handle={item.handle} size={20} />@{item.handle}
+                            <Avatar project={item} size={20} />@{item.handle}
                         </span>
                         {plural(item.posts.length, "update")}
                     </div>

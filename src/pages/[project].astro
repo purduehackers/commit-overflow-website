@@ -8,14 +8,13 @@ import Pager from "../components/Pager.astro";
 import { listings, query, limit } from "../lib/public";
 import { days, activeDay, dateName, plural, BADGE, dayOf, today } from "../lib/dates";
 import { discordUrl } from "../lib/discord";
-import { isOwner } from "../lib/identity";
 const handle = Astro.params.project ?? "";
 const [item] = handle.startsWith("@") ? await listings(handle.slice(1).toLowerCase()) : [];
 if (!item) return Astro.rewrite("/404");
 const day = activeDay(Astro.url.searchParams.get("day"));
 const selected = item.posts.filter((post) => !day || day === post.day);
 const max = limit(Astro.url, day ? 500 : 12);
-const owner = Astro.locals.user && (await isOwner(Astro.locals.user.id, item.thread));
+const owner = Astro.locals.project?.thread === item.thread;
 const done = item.stats.total >= BADGE;
 const active = Math.max(
     days.filter((d) => d <= today()).length,
@@ -41,7 +40,7 @@ const active = Math.max(
     <section class="hero ruled">
         <div class="introBlock">
             <div class="inline">
-                <Avatar handle={item.handle} size={48} />
+                <Avatar project={item} size={48} />
                 <div>
                     <h1>{item.title}</h1>
                     <p class="muted">

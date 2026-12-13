@@ -69,7 +69,7 @@ const images = threadImages(item?.posts ?? []);
             <div class="split section ruled">
                 <div class="stack">
                     <div class="inline">
-                        <Avatar handle={item.handle} />
+                        <Avatar project={item} />
                         {user.name} <span class="muted"> / @{item.handle}</span>
                     </div>
                     <label>
@@ -143,7 +143,7 @@ const images = threadImages(item?.posts ?? []);
             </div>
             <div class="between section">
                 <p class="muted">
-                    Your page <a href={href}>commit.purduehackers.com{href}</a>
+                    Your page <a href={href}>{href}</a>
                 </p>
                 <a href={discordUrl(item.thread)}>[Open Discord thread →]</a>
             </div>

@@ -1,38 +1,19 @@
 ---
+import type { Project } from "../lib/schema";
 interface Props {
-    handle: string;
+    project: Pick<Project, "handle" | "avatarHash">;
     size?: number;
 }
-const { handle, size = 24 } = Astro.props;
-const seed = [...handle].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 1);
-const colors = ["#F8C276", "#FFAEC3", "#8EC9FF", "#56E878", "#ADAAFF", "#72E0CD", "#FFAC84"];
-const pixels = [
-    0,
-    24 | (seed & 66),
-    60 | (seed & 66),
-    126 | (seed & 129),
-    219 ^ (seed & 36),
-    126,
-    36 | (seed & 90),
-    0,
-];
-const dots = pixels.flatMap((bits, y) =>
-    Array.from({ length: 8 }, (_, x) => ({ x, y })).filter(
-        ({ x }) => Math.floor(bits / 2 ** x) % 2,
-    ),
-);
+const { project, size = 24 } = Astro.props;
+const src = `/api/avatar/${encodeURIComponent(project.handle)}.png?v=${project.avatarHash ?? "default"}`;
 ---
 
-<svg
-    aria-hidden="true"
-    width={size}
-    height={size}
-    viewBox="0 0 8 8"
-    style="flex:none"
-    shape-rendering="crispEdges"
->
-    <rect width="8" height="8" fill={colors[seed % colors.length]} />
-    {dots.map(({ x, y }) => (
-        <rect x={x} y={y} width="1" height="1" fill="#0d0d0d" />
-    ))}
-</svg>
+<img class="avatar" src={src} alt="" width={size} height={size} />
+
+<style>
+    .avatar {
+        flex: none;
+        image-rendering: pixelated;
+        background: var(--line);
+    }
+</style>

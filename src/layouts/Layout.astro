@@ -1,6 +1,7 @@
 ---
 import "../styles/global.css";
 import Filter from "../components/Filter.astro";
+import Avatar from "../components/Avatar.astro";
 import Wordmark from "../components/Wordmark.astro";
 import { days, today, START } from "../lib/dates";
 import { discordUrl } from "../lib/discord";
@@ -80,7 +81,12 @@ const index = seasonDays.indexOf(today());
             </div>
             {logged ? (
                 <div class="links">
-                    <a href="/me">[My project]</a>
+                    <a href="/me" class="inline">
+                        {Astro.locals.project && (
+                            <Avatar project={Astro.locals.project} size={20} />
+                        )}
+                        [My project]
+                    </a>
                     <button data-action="out">[Sign out]</button>
                 </div>
             ) : (

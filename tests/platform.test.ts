@@ -17,7 +17,7 @@ import {
     announcementThread,
 } from "../src/lib/discord";
 import { dayOf, days, dayStats, activityDays } from "../src/lib/dates";
-import { isOwner, matchProject } from "../src/lib/identity";
+import { claimedProject, matchProject } from "../src/lib/identity";
 import { listings, sample, coverUrl } from "../src/lib/public";
 import { saveProject } from "../src/lib/editor";
 import { account, user } from "../src/lib/schema";
@@ -99,6 +99,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         observed: created + 2000,
         title: "Plotter",
         handle: "Tester",
+        avatarHash: "1".repeat(32),
         posts: [
             post,
             { ...post, message: thread },
@@ -106,6 +107,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
             { ...post, posted: Date.parse("2026-12-21T10:59:59Z") },
         ],
     });
+    assert(!snapshot.safeParse({ ...frame, avatarHash: "../x" }).success);
     assert(!snapshot.safeParse({ ...frame, forum: thread }).success);
     assert(
         !snapshot.safeParse({
@@ -138,6 +140,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     const [listing] = await listings();
     assert.equal(coverUrl(listing), post.attachments[0].url);
     assert.equal(listing.counts[0], 1);
+    assert.equal(listing.avatarHash, frame.avatarHash);
     assert(!("discordId" in listing));
     const now = new Date();
     for (const id of ["one", "two"]) {
@@ -183,8 +186,12 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     assert.equal(info.format, "png");
     assert.equal(info.width, 520);
     assert.equal(info.height, 274);
-    assert.equal(await isOwner("one", thread), true);
-    assert.equal(await isOwner("two", thread), false);
+    assert.deepEqual(await claimedProject("one"), {
+        thread,
+        handle: "tester",
+        avatarHash: frame.avatarHash,
+    });
+    assert.equal(await claimedProject("two"), undefined);
     assert.equal((await matchProject("two", async () => owner)).state, "conflict");
     assert.equal((await matchProject("one", async () => null)).state, "unconnected");
     assert.equal(
@@ -198,17 +205,20 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     await ingest({
         ...frame,
         observed: frame.observed + 1,
+        avatarHash: "a_" + "2".repeat(32),
         posts: [{ ...frame.posts[0], content: "Edited" }],
     });
     const [edited] = await listings("tester");
     assert.equal(edited.title, "Pen plotter");
+    assert.equal(edited.avatarHash, "a_" + "2".repeat(32));
     assert.equal(edited.posts[0].content, "Edited");
     assert.equal(edited.posts[0].attachments[0].url, post.attachments[0].url);
     assert.match(coverUrl(edited)!, /^\/api\/cover\/tester/);
     form.set("choice", "remove");
     assert.equal(await saveProject(match, form), null);
     assert.equal(coverUrl((await listings())[0]), undefined);
-    await ingest({ ...frame, observed: frame.observed + 2, posts: [] });
+    await ingest({ ...frame, observed: frame.observed + 2, avatarHash: null, posts: [] });
+    assert.equal((await listings())[0].avatarHash, null);
     assert.equal((await listings())[0].posts.length, 0);
     await ingest({ ...frame, observed: frame.observed + 3, deleted: true });
     assert.deepEqual(await listings(), []);

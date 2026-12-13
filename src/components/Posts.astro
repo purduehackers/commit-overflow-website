@@ -19,7 +19,7 @@ const { entries, filtered, community } = Astro.props;
             <article class="post" id={"post-" + post.message}>
                 <header class="between">
                     <div class="inline">
-                        <Avatar handle={item.handle} />
+                        <Avatar project={item} />
                         <span>
                             <a href={projectHref(item.handle)}>@{item.handle}</a> committed to{" "}
                             <a href={projectHref(item.handle)}>{item.title}</a>

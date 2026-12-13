@@ -1,5 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { auth } from "./lib/auth";
+import { claimedProject } from "./lib/identity";
 export const onRequest = defineMiddleware(async (ctx, next) => {
     const path = ctx.url.pathname;
     ctx.locals.user = null;
@@ -24,6 +25,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     ) {
         const current = await auth().api.getSession({ headers: ctx.request.headers });
         ctx.locals.user = current?.user ?? null;
+        if (ctx.locals.user) ctx.locals.project = await claimedProject(ctx.locals.user.id);
     }
     const res = await next();
     if (!path.startsWith("/api/") || path.startsWith("/api/auth/"))
