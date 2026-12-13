@@ -36,24 +36,43 @@ await test("avatars retain the previous season's exact 4×4 nearest-neighbor pix
     assert.deepEqual(Buffer.from(output), legacy);
 });
 
-await test("the PFP uses a full-size static Discord image and the exact project-cover dither", async () => {
+await test("the PFP uses a static Discord frame and embeds the winter crosshatch in the PNG", async () => {
     const id = "800000000000000001",
         hash = "a_" + "b".repeat(32);
     assert.equal(
         discordAvatarUrl(id, hash, 512),
         `https://cdn.discordapp.com/avatars/${id}/${hash}.png?size=512`,
     );
-    const gray = await sharp({
-        create: { width: 512, height: 512, channels: 3, background: "#808080" },
-    })
+    // Flat panels expose the pattern even without detail in the source image.
+    const source = Buffer.alloc(512 * 512);
+    for (let y = 0; y < 512; y++) {
+        source.fill([204, 53, 0, 255][Math.floor(y / 128)], y * 512, (y + 1) * 512);
+    }
+    const input = await sharp(source, { raw: { width: 512, height: 512, channels: 1 } })
         .png()
         .toBuffer();
-    const pfp = await makePfp(gray);
-    const cover = await makeCover(gray);
-    const info = await sharp(pfp).metadata();
-    assert.deepEqual([info.width, info.height, info.format], [512, 512, "png"]);
-    const tile = (image: Buffer) =>
-        sharp(image).extract({ left: 0, top: 0, width: 32, height: 32 }).raw().toBuffer();
-    assert.deepEqual(await tile(pfp), await tile(cover));
-    assert(new Set(await tile(pfp)).size > 3);
+    const pfp = await makePfp(input);
+    const { data, info } = await sharp(pfp)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height, info.channels], [512, 512, 3]);
+    assert.equal((await sharp(pfp).metadata()).format, "png");
+    const color = (x: number, y: number) => data.readUIntBE((y * 512 + x) * 3, 3);
+    for (let y = 0; y < 48; y++) {
+        for (let x = 0; x < 48; x++) {
+            const col = Math.floor(x / 6),
+                row = Math.floor(y / 6);
+            const stitch = col === row || (col + row) % 8 === 0 || (col % 4 === 0 && row % 4 === 0);
+            assert.equal(color(x, y), stitch ? 0x46bd66 : 0xa4ffbb);
+            assert.equal(color(x + 48, y + 48), color(x, y));
+        }
+    }
+    const shadows = new Set(Array.from({ length: 48 }, (_, x) => color(x, 144)));
+    assert.deepEqual(shadows, new Set([0x0d0d0d, 0x205c34]));
+    assert.equal(color(0, 310), 0x0d0d0d);
+    assert.equal(color(0, 400), 0xa4ffbb);
+    const cover = await makeCover(input);
+    const meta = await sharp(cover).metadata();
+    assert.deepEqual([meta.width, meta.height], [520, 274]);
 });
