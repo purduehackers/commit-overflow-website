@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
+import { makeCover, makePfp } from "../src/lib/cover";
 import { discordAvatarUrl, pixelAvatar } from "../src/lib/avatar";
 
 await test("Discord avatar sources match the previous season including animation and default accounts", () => {
@@ -33,4 +34,26 @@ await test("avatars retain the previous season's exact 4×4 nearest-neighbor pix
         .png()
         .toBuffer();
     assert.deepEqual(Buffer.from(output), legacy);
+});
+
+await test("the PFP uses a full-size static Discord image and the exact project-cover dither", async () => {
+    const id = "800000000000000001",
+        hash = "a_" + "b".repeat(32);
+    assert.equal(
+        discordAvatarUrl(id, hash, 512),
+        `https://cdn.discordapp.com/avatars/${id}/${hash}.png?size=512`,
+    );
+    const gray = await sharp({
+        create: { width: 512, height: 512, channels: 3, background: "#808080" },
+    })
+        .png()
+        .toBuffer();
+    const pfp = await makePfp(gray);
+    const cover = await makeCover(gray);
+    const info = await sharp(pfp).metadata();
+    assert.deepEqual([info.width, info.height, info.format], [512, 512, "png"]);
+    const tile = (image: Buffer) =>
+        sharp(image).extract({ left: 0, top: 0, width: 32, height: 32 }).raw().toBuffer();
+    assert.deepEqual(await tile(pfp), await tile(cover));
+    assert(new Set(await tile(pfp)).size > 3);
 });

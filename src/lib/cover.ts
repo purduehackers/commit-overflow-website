@@ -12,13 +12,14 @@ const bayer = [
     [15, 7, 13, 5],
 ];
 export const MAX_BYTES = 4_000_000;
-export async function makeCover(bytes: Buffer) {
+export const makeCover = (bytes: Buffer) => dither(bytes, 520, 274);
+export const makePfp = (bytes: Buffer) => dither(bytes, 512, 512);
+
+async function dither(bytes: Buffer, width: number, height: number) {
     if (!bytes.length || bytes.length > MAX_BYTES) throw new Error("Invalid image size");
     const input = sharp(bytes, { limitInputPixels: 24_000_000, failOn: "error" });
     const { format } = await input.metadata();
     if (!["png", "jpeg", "webp"].includes(format ?? "")) throw new Error("Unsupported format");
-    const width = 520,
-        height = 274;
     const gray = await input
         .rotate()
         .resize(width, height, { fit: "cover" })

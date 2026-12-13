@@ -43,3 +43,11 @@ Tests use temporary databases, a local OpenID provider and fixtures. They make n
 5. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
 
 The footer and old archive URL lead to the [2025 recap](https://blog.purduehackers.com/posts/commit-overflow-2025). The old D1, Discord login and receipt code remains in Git history. This season has no checkpoint, visibility, or wrap-up flow.
+
+## PFP generator and countdown
+
+The community site and teaser share `/login`, `/pfp-generator`, Better Auth and the same ID callback. The generator looks up the signed-in member's Discord connection each time, even before they have a project. It uses the project cover dither on a 512×512 still and serves it inline with private, no-store headers. It never changes the Discord account or stores the result.
+
+Run `bun dev:teaser` or `bun run build:teaser` for the countdown. Set `COMMIT_OVERFLOW_TEASER=1` at build time for a teaser deployment. This selects the small route list in `astro.config.ts` and excludes the community pages, project editor and sync endpoint. Omit that flag for the full event build. Both builds use the same production ID and Turso settings, so sessions carry over at launch.
+
+The read-only Discord lookup in `integrations/discord-avatar` runs separately in the bot's Vercel project. In a clean directory linked to the bot project, run `sh build.sh` next to `index.cjs` and deploy the prebuilt output as an isolated preview with `PFP_PREVIEW_KEY` and `PFP_PRODUCTION_KEY` set to independent random secrets. Keep that deployment available. Set the website's sensitive `PFP_LOOKUP_URL` to the deployment-specific share URL for `/api/avatar` and `PFP_LOOKUP_SECRET` to the corresponding signing key. The lookup accepts signed POST requests for 60 seconds and returns only the avatar hash. No Discord token or project-wide protection bypass is needed on the site.

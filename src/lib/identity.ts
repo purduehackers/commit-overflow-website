@@ -113,12 +113,26 @@ export function changedProfile(project: Project, profile?: DirectoryProfile) {
 export type Match =
     | { state: "linked"; project: Project; subject: string }
     | { state: "unconnected" | "no-thread" | "conflict" | "unavailable" };
-export async function matchProject(userId: string, lookup = directoryUser): Promise<Match> {
-    const db = database();
-    const [identity] = await db
+async function identityFor(userId: string) {
+    const [identity] = await database()
         .select({ sub: account.accountId })
         .from(account)
         .where(and(eq(account.userId, userId), eq(account.providerId, "purduehackers")));
+    return identity;
+}
+
+// The teaser runs before any projects exist. Resolve only the signed-in ID subject.
+export async function linkedDiscord(userId: string, lookup = directoryUser) {
+    const identity = await identityFor(userId);
+    if (!identity?.sub) throw new Error("Missing ID account");
+    const person = await lookup(identity.sub);
+    if (!person || person.banned || person.sub !== identity.sub) throw new Error("ID unavailable");
+    return person.discord_id;
+}
+
+export async function matchProject(userId: string, lookup = directoryUser): Promise<Match> {
+    const db = database();
+    const identity = await identityFor(userId);
     if (!identity) return { state: "unavailable" };
     const owned = await db.query.projects.findFirst({
         where: and(eq(projects.season, SEASON), eq(projects.subject, identity.sub)),

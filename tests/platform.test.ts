@@ -21,6 +21,7 @@ import {
     changedProfile,
     directoryProfile,
     claimedProject,
+    linkedDiscord,
     matchProject,
 } from "../src/lib/identity";
 import { listings, sample, coverUrl, previousProjectHref } from "../src/lib/public";
@@ -173,6 +174,26 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
             updatedAt: now,
         });
     }
+    // This account has no project. ID alone should be sufficient for the PFP generator.
+    await assert.rejects(
+        linkedDiscord("unknown", async () => null),
+        /Missing ID/,
+    );
+    assert.equal(
+        await linkedDiscord("two", async (sub) => {
+            assert.equal(sub, "subject-two");
+            return { sub: "subject-two", discord_id: "800000000000000002" };
+        }),
+        "800000000000000002",
+    );
+    assert.equal(
+        await linkedDiscord("two", async () => ({ sub: "subject-two", discord_id: null })),
+        null,
+    );
+    await assert.rejects(
+        linkedDiscord("two", async () => ({ sub: "subject-one", discord_id: owner })),
+        /unavailable/,
+    );
     const match = await matchProject("one", async (sub) => ({
         sub: sub ?? "",
         discord_id: owner,

@@ -1,12 +1,12 @@
 import sharp from "sharp";
 
-export function discordAvatarUrl(id: string, hash: string | null) {
+export function discordAvatarUrl(id: string, hash: string | null, size: 16 | 512 = 16) {
     if (!hash) {
         const index = (BigInt(id) >> 22n) % 6n;
         return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
     }
-    const extension = hash.startsWith("a_") ? "gif" : "png";
-    return `https://cdn.discordapp.com/avatars/${id}/${hash}.${extension}?size=16`;
+    const extension = size === 16 && hash.startsWith("a_") ? "gif" : "png";
+    return `https://cdn.discordapp.com/avatars/${id}/${hash}.${extension}?size=${size}`;
 }
 
 // Match the 2025 avatars. Sample one frame, keep its colors, and let CSS

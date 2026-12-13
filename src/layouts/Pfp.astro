@@ -1,0 +1,105 @@
+---
+import AuthActions from "../components/AuthActions.astro";
+import WinterHeader from "../components/WinterHeader.astro";
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" content="#0d0d0d" />
+        <title>PFP generator · Commit Overflow</title>
+        <meta
+            name="description"
+            content="Turn your Discord profile picture into a green, dithered Commit Overflow avatar."
+        />
+        <link rel="icon" href="/tree.svg" type="image/svg+xml" />
+        <link rel="preload" href="/fira-code.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="stylesheet" href="/winter.css" />
+    </head>
+    <body>
+        <div class="sky" aria-hidden="true"></div>
+        <main>
+            <a class="home" href="/" aria-label="Commit Overflow home">
+                <WinterHeader />
+            </a>
+            <section aria-labelledby="title">
+                <h2 id="title">PFP generator</h2>
+                <slot />
+                <p class="error" id="alert" role="alert" hidden></p>
+                {Astro.url.searchParams.has("authError") && (
+                    <p class="error">ID could not sign you in. Please try again.</p>
+                )}
+            </section>
+            <div class="links">
+                <a href="/">← Commit Overflow</a>
+                {Astro.locals.user && <button data-action="out">Sign out</button>}
+            </div>
+        </main>
+        <div class="landscape" aria-hidden="true"></div>
+        <AuthActions />
+    </body>
+</html>
+<style is:global>
+    .home {
+        display: block;
+        width: min(100%, 560px);
+        margin: auto;
+        color: var(--snow);
+    }
+    section {
+        margin: 30px auto 22px;
+        max-width: 46ch;
+        padding: 0 10px;
+        text-wrap: balance;
+    }
+    section a {
+        color: var(--pine);
+    }
+    .portrait {
+        margin: 22px auto;
+        display: block;
+        width: min(60vw, 32svh, 256px);
+        height: auto;
+        border-radius: 50%;
+        outline: 1px solid var(--pine);
+        outline-offset: 4px;
+        image-rendering: pixelated;
+    }
+    .links,
+    .links a,
+    .links button {
+        color: var(--muted);
+    }
+    .links {
+        display: flex;
+        gap: 24px;
+        align-items: center;
+        justify-content: center;
+    }
+    button {
+        cursor: pointer;
+        padding: 0;
+        background: transparent;
+        font: inherit;
+        border: 0;
+    }
+    button:focus-visible {
+        outline: 2px solid var(--pine);
+        outline-offset: 5px;
+    }
+    .links button:hover,
+    .links a:hover {
+        color: var(--pine);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+    button:disabled {
+        opacity: 0.6;
+    }
+    .error {
+        color: #ffa697;
+        margin-top: 14px;
+    }
+</style>

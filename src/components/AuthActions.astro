@@ -1,0 +1,40 @@
+<script>
+    document.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach(
+        (b) =>
+            (b.onclick = async () => {
+                b.disabled = true;
+                try {
+                    const generator = b.dataset.destination === "pfp";
+                    const login = b.dataset.action === "in";
+                    const response = await fetch(
+                        "/api/auth/" + (login ? "sign-in/social" : "sign-out"),
+                        {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(
+                                login
+                                    ? {
+                                          provider: "purduehackers",
+                                          callbackURL: generator ? "/pfp-generator" : "/me",
+                                          errorCallbackURL: generator
+                                              ? "/login?authError=1"
+                                              : "/?authError=1",
+                                      }
+                                    : {},
+                            ),
+                        },
+                    );
+                    if (!response.ok) throw new Error();
+                    const result = await response.json();
+                    if (login && !result.url) throw new Error();
+                    location.assign(login ? result.url : "/");
+                } catch {
+                    const box = document.getElementById("alert")!;
+                    box.hidden = false;
+                    box.textContent = "Could not reach ID. Please try again.";
+                } finally {
+                    b.disabled = false;
+                }
+            }),
+    );
+</script>

@@ -1,0 +1,18 @@
+---
+import Pfp from "../layouts/Pfp.astro";
+if (Astro.locals.user) return Astro.redirect("/pfp-generator");
+---
+
+<Pfp>
+    <img
+        class="portrait"
+        src="/snowpal.svg"
+        width="256"
+        height="256"
+        alt="A snowman wearing a green hat in the Commit Overflow palette"
+    />
+    <p>Get your Discord profile picture Overflowified.</p>
+    <button class="join" data-action="in" data-destination="pfp" aria-label="Sign in with ID">
+        [ Sign in with ID → ]
+    </button>
+</Pfp>
