@@ -6,10 +6,8 @@ interface Props {
     selected?: string | null;
     large?: boolean;
     unit?: string;
-    dates?: string[];
-    archive?: boolean;
 }
-const { counts, selected, large = false, unit = "update", dates = days, archive } = Astro.props;
+const { counts, selected, large = false, unit = "update" } = Astro.props;
 const max = large ? Math.max(4, Math.ceil(Math.max(...counts) / 4) * 4) : Math.max(3, ...counts);
 const now = today();
 ---
@@ -22,15 +20,14 @@ const now = today();
             ))}
         </div>
     )}
-    <div class="columns" style={{ "--day-count": dates.length }}>
-        {dates.map((day, i) => {
+    <div class="columns" style={{ "--day-count": days.length }}>
+        {days.map((day, i) => {
             const n = counts[i],
                 future = day > now && !n;
             const label = dateName(day) + " · " + (future ? "Upcoming" : plural(n, unit));
-            const href =
-                !archive && n
-                    ? query(Astro.url, { day, limit: null }) + (large ? "#activity" : "#feed")
-                    : undefined;
+            const href = n
+                ? query(Astro.url, { day, limit: null }) + (large ? "#activity" : "#feed")
+                : undefined;
             return (
                 <a
                     class:list={["column", { selected: day === selected, future, empty: !n }]}

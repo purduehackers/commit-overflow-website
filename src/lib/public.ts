@@ -5,6 +5,7 @@ import { projects, updates, type Project, type Post } from "./schema";
 import { SEASON, days, dayStats } from "./dates";
 export type Listing = Pick<
     Project,
+    | "displayName"
     | "handle"
     | "avatarHash"
     | "title"
@@ -31,6 +32,7 @@ async function loadProjects(handle?: string) {
         db
             .select({
                 handle: projects.handle,
+                displayName: projects.displayName,
                 avatarHash: projects.avatarHash,
                 title: projects.title,
                 description: projects.description,
@@ -104,4 +106,16 @@ export function query(url: URL, changes: Record<string, string | number | null>)
 export function limit(url: URL, initial: number) {
     const n = Number(url.searchParams.get("limit"));
     return Number.isSafeInteger(n) && n >= initial ? Math.min(n, 5000) : initial;
+}
+
+export async function previousProjectHref(handle: string) {
+    const project = await database().query.projects.findFirst({
+        columns: { handle: true },
+        where: and(
+            eq(projects.season, SEASON),
+            eq(projects.retired, false),
+            eq(projects.previousHandle, handle),
+        ),
+    });
+    return project ? projectHref(project.handle) : undefined;
 }

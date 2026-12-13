@@ -73,6 +73,8 @@ export const projects = sqliteTable(
         discordId: text("discord_id").notNull(),
         avatarHash: text("avatar_hash"),
         handle: text("handle").notNull(),
+        previousHandle: text("previous_handle"),
+        displayName: text("display_name"),
         title: text("title").notNull(),
         description: text("description").notNull().default(""),
         url: text("url"),

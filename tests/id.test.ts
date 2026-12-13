@@ -130,7 +130,12 @@ await test("ID sign-in uses PKCE, checks the signed subject and creates a databa
     assert.equal(link?.providerId, "purduehackers");
     assert.equal((await matchProject(session.user.id, async () => null)).state, "unconnected");
     assert.equal(
-        (await matchProject(session.user.id, async () => "800000000000000000")).state,
+        (
+            await matchProject(session.user.id, async (sub) => ({
+                sub: sub ?? person.sub,
+                discord_id: "800000000000000000",
+            }))
+        ).state,
         "no-thread",
     );
 });

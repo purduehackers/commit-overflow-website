@@ -1,3 +1,4 @@
+export const recap = "https://blog.purduehackers.com/posts/commit-overflow-2025";
 export const SEASON = "2026";
 export const START = "2026-12-21";
 export const END = "2027-01-11";

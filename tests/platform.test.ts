@@ -17,8 +17,13 @@ import {
     announcementThread,
 } from "../src/lib/discord";
 import { dayOf, days, dayStats, activityDays } from "../src/lib/dates";
-import { claimedProject, matchProject } from "../src/lib/identity";
-import { listings, sample, coverUrl } from "../src/lib/public";
+import {
+    changedProfile,
+    directoryProfile,
+    claimedProject,
+    matchProject,
+} from "../src/lib/identity";
+import { listings, sample, coverUrl, previousProjectHref } from "../src/lib/public";
 import { saveProject } from "../src/lib/editor";
 import { account, user } from "../src/lib/schema";
 
@@ -121,7 +126,13 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         }).success,
     );
     assert(!snapshot.safeParse({ ...frame, thread: announcementThread }).success);
-    const result = await ingest(frame);
+    const profile = {
+        discordId: owner,
+        sub: "subject-one",
+        handle: "tester",
+        displayName: "Taylor",
+    };
+    const result = await ingest(frame, profile);
     assert.deepEqual(result, {
         state: "ok",
         handle: "tester",
@@ -141,6 +152,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     assert.equal(coverUrl(listing), post.attachments[0].url);
     assert.equal(listing.counts[0], 1);
     assert.equal(listing.avatarHash, frame.avatarHash);
+    assert.equal(listing.displayName, "Taylor");
     assert(!("discordId" in listing));
     const now = new Date();
     for (const id of ["one", "two"]) {
@@ -161,7 +173,12 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
             updatedAt: now,
         });
     }
-    const match = await matchProject("one", async () => owner);
+    const match = await matchProject("one", async (sub) => ({
+        sub: sub ?? "",
+        discord_id: owner,
+        preferred_username: "tester",
+        name: "Taylor",
+    }));
     assert(match.state === "linked");
     const form = new FormData();
     form.set("thread", thread);
@@ -192,7 +209,17 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         avatarHash: frame.avatarHash,
     });
     assert.equal(await claimedProject("two"), undefined);
-    assert.equal((await matchProject("two", async () => owner)).state, "conflict");
+    assert.equal(
+        (
+            await matchProject("two", async (sub) => ({
+                sub: sub ?? "",
+                discord_id: owner,
+                preferred_username: "tester",
+                name: "Taylor",
+            }))
+        ).state,
+        "conflict",
+    );
     assert.equal((await matchProject("one", async () => null)).state, "unconnected");
     assert.equal(
         (
@@ -219,14 +246,39 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     assert.equal(coverUrl((await listings())[0]), undefined);
     await ingest({ ...frame, observed: frame.observed + 2, avatarHash: null, posts: [] });
     assert.equal((await listings())[0].avatarHash, null);
+    const owned = await db.query.projects.findFirst();
+    assert(owned);
+    assert.equal(changedProfile(owned, { ...profile, sub: "other", handle: "other" }), undefined);
+    const newProfile = { ...profile, handle: "maker" };
+    await ingest({ ...frame, observed: frame.observed + 3, posts: [] }, newProfile);
+    assert.equal(await previousProjectHref("tester"), "/@maker");
+    assert.equal((await listings("maker"))[0].title, "Pen plotter");
     assert.equal((await listings())[0].posts.length, 0);
-    await ingest({ ...frame, observed: frame.observed + 3, deleted: true });
+    await ingest({ ...frame, observed: frame.observed + 4, deleted: true });
     assert.deepEqual(await listings(), []);
     assert.equal(await publicProgress(owner), null);
     assert.equal(
-        (await ingest({ ...frame, thread: "900000000000000003", observed: frame.observed + 4 }))
+        (await ingest({ ...frame, thread: "900000000000000003", observed: frame.observed + 5 }))
             .state,
         "ok",
     );
     assert.equal((await ingest(frame)).state, "stale");
+});
+
+await test("Directory identity requires a linked, active member and uses their ID handle", () => {
+    const row = {
+        sub: "subject",
+        discord_id: "800000000000000001",
+        preferred_username: "ray",
+        name: "Ray",
+    };
+    assert.deepEqual(directoryProfile(row), {
+        sub: row.sub,
+        discordId: row.discord_id,
+        handle: "ray",
+        displayName: "Ray",
+    });
+    assert.equal(directoryProfile({ ...row, discord_id: null }), undefined);
+    assert.equal(directoryProfile({ ...row, banned: true }), undefined);
+    assert.equal(directoryProfile({ ...row, preferred_username: "../foo" }), undefined);
 });

@@ -18,13 +18,15 @@ const { entries, filtered, community } = Astro.props;
         return (
             <article class="post" id={"post-" + post.message}>
                 <header class="between">
-                    <div class="inline">
-                        <Avatar project={item} />
-                        <span>
-                            <a href={projectHref(item.handle)}>@{item.handle}</a> committed to{" "}
+                    {community ? (
+                        <div class="inline">
+                            <Avatar project={item} />
                             <a href={projectHref(item.handle)}>{item.title}</a>
-                        </span>
-                    </div>
+                            <span class="muted">@{item.handle}</span>
+                        </div>
+                    ) : (
+                        <span class="muted">Day {day}</span>
+                    )}
                     <time datetime={new Date(post.posted).toISOString()}>
                         {!filtered && dateName(post.day) + " · "}
                         {timeName(post.posted)}
@@ -67,9 +69,8 @@ const { entries, filtered, community } = Astro.props;
                         </div>
                     )}
                     <div class="links muted">
-                        Day {day}{" "}
-                        {community && <a href={projectHref(item.handle)}>[View project →]</a>}
-                        <a href={discordUrl(item.thread, post.message)}>[Reply in Discord]</a>
+                        {community && <span>Day {day}</span>}
+                        <a href={discordUrl(item.thread, post.message)}>Reply in Discord ↗</a>
                         {post.replies > 0 &&
                             plural(post.replies, "reply").replace("replys", "replies")}
                     </div>

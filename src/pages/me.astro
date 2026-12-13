@@ -1,13 +1,11 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import Cover from "../components/Cover.astro";
-import Guide from "../components/Guide.astro";
+import { discordUrl } from "../lib/discord";
 import Avatar from "../components/Avatar.astro";
 import { matchProject } from "../lib/identity";
 import { saveProject, threadImages } from "../lib/editor";
-import { listings, projectHref } from "../lib/public";
-import { discordUrl } from "../lib/discord";
-import { plural } from "../lib/dates";
+import { listings, projectHref, coverUrl } from "../lib/public";
 const user = Astro.locals.user;
 const match = user ? await matchProject(user.id) : null;
 const project = match?.state === "linked" ? match.project : null;
@@ -44,7 +42,7 @@ const images = threadImages(item?.posts ?? []);
             </p>
             <div>
                 <button class="solid" data-action="in">
-                    [ Sign in with ID ]
+                    Sign in with ID
                 </button>
             </div>
         </section>
@@ -52,13 +50,12 @@ const images = threadImages(item?.posts ?? []);
         <form class="editor" method="POST" enctype="multipart/form-data">
             <section class="section ruled">
                 <div class="between">
-                    <h2>Customize your project page</h2>
-                    <span class="green">✓ Signed in with ID</span>
+                    <h2>{project.subject ? "Edit project" : "Claim your project"}</h2>
+                    <div class="inline">
+                        <Avatar project={item} />
+                        <span>@{item.handle}</span>
+                    </div>
                 </div>
-                <p class="bottom muted">
-                    {!project.subject ? "We found " + item.title + " on Discord. " : ""}
-                    {plural(item.posts.length, "update")} on your public page.
-                </p>
                 {error && (
                     <p class="error" role="alert">
                         {error}
@@ -68,10 +65,6 @@ const images = threadImages(item?.posts ?? []);
             <input type="hidden" name="thread" value={item.thread} />
             <div class="split section ruled">
                 <div class="stack">
-                    <div class="inline">
-                        <Avatar project={item} />
-                        {user.name} <span class="muted"> / @{item.handle}</span>
-                    </div>
                     <label>
                         Project name
                         <input required name="title" maxlength="100" value={item.title} />
@@ -109,7 +102,7 @@ const images = threadImages(item?.posts ?? []);
                     />
                     <div class="links">
                         <button type="button" id="pick">
-                            [Upload cover]
+                            Upload cover
                         </button>
                         {images.length > 0 && (
                             <button
@@ -118,11 +111,11 @@ const images = threadImages(item?.posts ?? []);
                                 aria-expanded="false"
                                 aria-controls="picker"
                             >
-                                [Choose from thread]
+                                Choose from thread
                             </button>
                         )}
-                        <button type="button" id="clear">
-                            [Remove]
+                        <button type="button" id="clear" hidden={!coverUrl(item)}>
+                            Remove
                         </button>
                     </div>
                     <div hidden id="picker" class="picker">
@@ -137,27 +130,15 @@ const images = threadImages(item?.posts ?? []);
                         ))}
                     </div>
                     <p id="note" class="muted">
-                        JPEG, PNG or WebP up to 4 MB. Feed photos keep their color.
+                        JPEG, PNG or WebP up to 4 MB.
                     </p>
                 </div>
             </div>
-            <div class="between section">
-                <p class="muted">
-                    Your page <a href={href}>{href}</a>
-                </p>
-                <a href={discordUrl(item.thread)}>[Open Discord thread →]</a>
-            </div>
-            <div class="between">
+            <div class="links section">
                 <button type="submit" class="solid">
-                    [ Save changes → ]
+                    {project.subject ? "Save changes" : "Claim project"}
                 </button>
-                {project.subject ? (
-                    <a href={href}>[Cancel]</a>
-                ) : (
-                    <button type="submit" name="unchanged" value="1" formnovalidate>
-                        [Use page as is]
-                    </button>
-                )}
+                {project.subject && <a href={href}>Cancel</a>}
             </div>
         </form>
     ) : (
@@ -167,7 +148,7 @@ const images = threadImages(item?.posts ?? []);
                 {match?.state === "unavailable" ? (
                     <p>
                         We couldn’t check your Discord connection with ID.{" "}
-                        <a href="/me">[Try again]</a>
+                        <a href="/me">Try again</a>
                     </p>
                 ) : match?.state === "conflict" ? (
                     <p>
@@ -176,17 +157,16 @@ const images = threadImages(item?.posts ?? []);
                     </p>
                 ) : match?.state === "unconnected" ? (
                     <p>
-                        Link Discord in <a href="https://id.purduehackers.com/">[ID settings]</a> to
-                        claim your project. Then <a href="/me">[refresh]</a>.
+                        Link Discord in <a href="https://id.purduehackers.com/">ID settings</a> to
+                        claim your project. Then <a href="/me">refresh</a>.
                     </p>
                 ) : (
                     <p>
-                        You’re signed in with Purdue Hackers ID. Start a thread for your winter
-                        project to get your page.
+                        Start your project in the <a href={discordUrl()}>Discord forum</a>, then{" "}
+                        <a href="/me">check for your thread</a>.
                     </p>
                 )}
             </section>
-            {(match?.state === "no-thread" || match?.state === "unconnected") && <Guide />}
         </>
     )}
 </Layout>
@@ -208,6 +188,7 @@ const images = threadImages(item?.posts ?? []);
             if (src) image.src = src;
             else image.removeAttribute("src");
             image.hidden = !src;
+            form!.querySelector<HTMLButtonElement>("#clear")!.hidden = !src;
             box.querySelector<HTMLElement>(".blank")!.hidden = !!src;
             picker
                 .querySelectorAll("button")

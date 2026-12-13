@@ -5,11 +5,14 @@ import Posts from "../components/Posts.astro";
 import Avatar from "../components/Avatar.astro";
 import Cover from "../components/Cover.astro";
 import Pager from "../components/Pager.astro";
-import { listings, query, limit } from "../lib/public";
+import { listings, previousProjectHref, query, limit } from "../lib/public";
 import { days, activeDay, dateName, plural, BADGE, dayOf, today } from "../lib/dates";
-import { discordUrl } from "../lib/discord";
 const handle = Astro.params.project ?? "";
 const [item] = handle.startsWith("@") ? await listings(handle.slice(1).toLowerCase()) : [];
+if (!item && handle.startsWith("@")) {
+    const canonical = await previousProjectHref(handle.slice(1).toLowerCase());
+    if (canonical) return Astro.redirect(canonical + Astro.url.search, 302);
+}
 if (!item) return Astro.rewrite("/404");
 const day = activeDay(Astro.url.searchParams.get("day"));
 const selected = item.posts.filter((post) => !day || day === post.day);
@@ -23,28 +26,22 @@ const active = Math.max(
 ---
 
 <Layout title={item.title + " by @" + item.handle}>
-    <div class="between section">
-        <div class="muted">
-            <a href={day ? "/?day=" + day + "#activity" : "/projects"}>
-                {day ? "[← Back to graph]" : "[← All projects]"}
-            </a>{" "}
-            / {day && dateName(day) + " / "}@{item.handle} / {item.title}
+    {day && (
+        <div class="section">
+            <a href={"/?day=" + day + "#activity"}>← Community on {dateName(day)}</a>
         </div>
-        <div class="links">
-            <button data-action="copy">
-                {day ? "[Copy link to this day]" : "[Copy project link]"}
-            </button>
-            {owner && <a href="/me?edit=1">[Edit page]</a>}
-        </div>
-    </div>
-    <section class="hero ruled">
+    )}
+    <section class="hero section ruled">
         <div class="introBlock">
             <div class="inline">
                 <Avatar project={item} size={48} />
                 <div>
                     <h1>{item.title}</h1>
                     <p class="muted">
-                        by <span class="green">@{item.handle}</span>
+                        {item.displayName && item.displayName.toLowerCase() !== item.handle && (
+                            <>{item.displayName} </>
+                        )}
+                        <span class="green">@{item.handle}</span>
                     </p>
                 </div>
             </div>
@@ -58,18 +55,18 @@ const active = Math.max(
                         {item.stats.total}
                         {active > 0 && " of " + active}
                     </dd>
-                    <dt>Total updates</dt>
-                    <dd>{item.posts.length}</dd>
                 </dl>
             )}
-            <div class="links">
-                {item.url && (
-                    <a href={item.url} rel="noreferrer ugc">
-                        [Project link →]
-                    </a>
-                )}
-                <a href={discordUrl(item.thread)}>[Open in Discord →]</a>
-            </div>
+            {(item.url || owner) && (
+                <div class="links">
+                    {owner && <a href="/me?edit=1">Edit project</a>}
+                    {item.url && (
+                        <a href={item.url} rel="noreferrer ugc">
+                            Project link ↗
+                        </a>
+                    )}
+                </div>
+            )}
         </div>
         <Cover item={item} />
     </section>
@@ -86,9 +83,7 @@ const active = Math.max(
                     <h2>
                         {item.stats.total} of {BADGE} days
                     </h2>
-                    <span class="muted">
-                        {plural(item.posts.length, "update")} / {item.stats.current}-day streak
-                    </span>
+                    <span class="muted">{item.stats.current}-day streak</span>
                 </div>
                 <div class="steps">
                     {Array.from({ length: BADGE }, (_, i) => (
@@ -108,44 +103,25 @@ const active = Math.max(
     <section id="feed">
         <div class="between feedTitle">
             <h2>
-                Project feed{" "}
+                Updates{" "}
                 <span class="muted">
                     {" "}
                     / {day && dateName(day) + " / "}
-                    {plural(selected.length, "update")}
+                    {selected.length}
                 </span>
             </h2>
-            {day ? (
-                <Pager
-                    counts={item.counts}
-                    day={day}
-                    reset={"All " + plural(item.posts.length, "update")}
-                />
-            ) : (
-                <div class="links muted">
-                    Pick a day to filter <a href="/feed">[Community feed →]</a>
-                </div>
-            )}
+            <Pager counts={item.counts} day={day} reset="All dates" />
         </div>
         <Graph counts={item.counts} selected={day} />
-        {owner && day && selected.length > 0 && (
-            <p class="muted ownerDay">
-                <span class="green">└→</span> {dateName(day)} counts toward your badge.
-            </p>
-        )}
         <Posts entries={selected.slice(0, max).map((post) => ({ item, post }))} filtered={!!day} />
         {!selected.length && (
-            <p class="emptyState">
-                {day ? "No updates on this day." : "No updates yet."}{" "}
-                <a href={discordUrl(item.thread)}>[View thread →]</a>
-            </p>
+            <p class="emptyState">{day ? "No updates on this day." : "No updates yet."} </p>
         )}
         {selected.length > max && (
             <div class="bottom between">
                 <a href={query(Astro.url, { limit: max + 20 }) + "#post-" + selected[max].message}>
-                    [Load more updates ↓]
+                    More updates ↓
                 </a>
-                <a href="#">[Back to top ↑]</a>
             </div>
         )}
     </section>

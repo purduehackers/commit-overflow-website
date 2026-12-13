@@ -22,7 +22,7 @@ const previews = sample(all, chosen);
     <section class="intro">
         <div class="between">
             <p>Work on one project for 10 days over break. Post in your Discord thread.</p>
-            <a href={discordUrl()}>[Start a thread →]</a>
+            {!Astro.locals.project && <a href={discordUrl()}>Start a thread ↗</a>}
         </div>
         <p class="muted">
             React with <span class="square" aria-label="green square" role="img"></span> to post an
@@ -62,13 +62,13 @@ const previews = sample(all, chosen);
                     class:list={{ white: !updates }}
                     href={query(Astro.url, { by: null }) + "#activity"}
                 >
-                    [builders]
+                    Builders
                 </a>
                 <a
                     class:list={{ white: updates }}
                     href={query(Astro.url, { by: "updates" }) + "#activity"}
                 >
-                    [updates]
+                    Updates
                 </a>
             </div>
         </div>
@@ -84,28 +84,15 @@ const previews = sample(all, chosen);
                 <span class="muted"> / {plural(builders[pos], "builder")}</span>
             </p>
             {totals[pos] > 0 && (
-                <a href={"/feed?day=" + chosen}>[See all {plural(totals[pos], "update")} →]</a>
+                <a href={"/feed?day=" + chosen}>See all {plural(totals[pos], "update")} →</a>
             )}
         </div>
         {previews.length ? (
             <Cards items={previews} day={chosen} />
         ) : (
             <p class="emptyState">
-                {today() < START
-                    ? "No updates yet. Start a thread, then mark a progress post with 🟩."
-                    : "No updates for this day yet."}{" "}
-                <a href="/projects">[Browse projects →]</a>
+                {today() < START ? "No updates yet." : "No updates for this day yet."}
             </p>
         )}
     </section>
-    <div class="between bottom muted">
-        {Astro.locals.user ? (
-            <a href="/me">[My project →]</a>
-        ) : (
-            <>
-                <p>Already posting in Discord? Sign in with ID to customize your project page.</p>
-                <button data-action="in">[Sign in with ID]</button>
-            </>
-        )}
-    </div>
 </Layout>

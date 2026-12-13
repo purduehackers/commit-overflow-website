@@ -51,14 +51,11 @@ export async function saveProject(match: Extract<Match, { state: "linked" }>, fo
     const { project, subject } = match;
     const { thread } = project;
     if (form.get("thread") !== thread) return "Your thread changed. Reload the editor.";
-    const unchanged = form.has("unchanged");
-    const parsed = projectFields.safeParse(
-        unchanged ? { ...project, url: project.url ?? "" } : Object.fromEntries(form),
-    );
+    const parsed = projectFields.safeParse(Object.fromEntries(form));
     if (!parsed.success)
         return "Enter a title, a description up to 1,200 characters and an optional http or https link.";
     const { title, description, url } = parsed.data;
-    const choice = unchanged ? "keep" : (form.get("choice") ?? "keep");
+    const choice = form.get("choice") ?? "keep";
     if (typeof choice !== "string") return "Select a cover image.";
     let image: Buffer | undefined;
     if (choice !== "remove" && choice !== "keep") {

@@ -10,6 +10,8 @@ const directoryPage = z.object({
     users: z.array(
         z.object({
             sub: z.string(),
+            preferred_username: z.string().nullish(),
+            name: z.string().nullish(),
             discord_id: z
                 .string()
                 .regex(/^\d{15,22}$/)
@@ -47,7 +49,7 @@ async function accessToken() {
     return access_token;
 }
 // Directory v1 can filter by Discord ID but not by subject. Discard unrelated rows immediately.
-export async function discordFor(sub: string, knownId?: string) {
+async function directoryUser(sub: string | undefined, knownId?: string) {
     const token = await accessToken();
     const url = new URL(resource + "/users");
     url.searchParams.set("limit", knownId ? "2" : "500");
@@ -66,17 +68,52 @@ export async function discordFor(sub: string, knownId?: string) {
             throw new Error("ID directory unavailable");
         }
         const page = directoryPage.parse(await res.json());
-        const match = page.users.find((row) => row.sub === sub && !row.banned);
-        if (match) return match.discord_id;
+        const match = page.users.find(
+            (row) =>
+                !row.banned &&
+                (!sub || row.sub === sub) &&
+                (!knownId || row.discord_id === knownId),
+        );
+        if (match) return match;
         if (!page.next_cursor) return null;
         url.searchParams.set("cursor", page.next_cursor);
     }
     throw new Error("Invalid directory pagination");
 }
+type Person = z.infer<typeof directoryPage>["users"][number];
+export function directoryProfile(person: Person) {
+    const handle = person.preferred_username?.trim().toLowerCase();
+    if (person.banned || !person.discord_id || !handle || !/^[a-z0-9]{3,16}$/.test(handle)) return;
+    return {
+        sub: person.sub,
+        discordId: person.discord_id,
+        handle,
+        displayName: person.name?.trim() || null,
+    };
+}
+export type DirectoryProfile = NonNullable<ReturnType<typeof directoryProfile>>;
+export async function profileForDiscord(id: string) {
+    const person = await directoryUser(undefined, id);
+    return person ? directoryProfile(person) : undefined;
+}
+export function changedProfile(project: Project, profile?: DirectoryProfile) {
+    if (
+        !profile ||
+        profile.discordId !== project.discordId ||
+        (project.subject && project.subject !== profile.sub)
+    )
+        return;
+    if (profile.handle === project.handle && profile.displayName === project.displayName) return;
+    return {
+        handle: profile.handle,
+        displayName: profile.displayName,
+        previousHandle: profile.handle === project.handle ? project.previousHandle : project.handle,
+    };
+}
 export type Match =
     | { state: "linked"; project: Project; subject: string }
     | { state: "unconnected" | "no-thread" | "conflict" | "unavailable" };
-export async function matchProject(userId: string, lookup = discordFor): Promise<Match> {
+export async function matchProject(userId: string, lookup = directoryUser): Promise<Match> {
     const db = database();
     const [identity] = await db
         .select({ sub: account.accountId })
@@ -86,13 +123,14 @@ export async function matchProject(userId: string, lookup = discordFor): Promise
     const owned = await db.query.projects.findFirst({
         where: and(eq(projects.season, SEASON), eq(projects.subject, identity.sub)),
     });
-    let discord;
+    let person;
     try {
-        discord = await lookup(identity.sub, owned?.discordId);
+        person = await lookup(identity.sub, owned?.discordId);
     } catch {
         return { state: "unavailable" };
     }
-    if (!discord) return { state: "unconnected" };
+    if (!person?.discord_id) return { state: "unconnected" };
+    const discord = person.discord_id;
     if (owned && owned.discordId !== discord) return { state: "conflict" };
     const project =
         owned ??
@@ -101,6 +139,24 @@ export async function matchProject(userId: string, lookup = discordFor): Promise
         }));
     if (!project || project.retired) return { state: "no-thread" };
     if (project.subject && project.subject !== identity.sub) return { state: "conflict" };
+    // Someone can connect Discord in ID after starting their thread.
+    const changes = changedProfile(project, directoryProfile(person));
+    if (changes) {
+        const [updated] = await db
+            .update(projects)
+            .set(changes)
+            .where(
+                and(
+                    eq(projects.thread, project.thread),
+                    eq(projects.retired, false),
+                    eq(projects.discordId, discord),
+                    eq(projects.handle, project.handle),
+                ),
+            )
+            .returning();
+        if (!updated) return { state: "unavailable" };
+        return { state: "linked", project: updated, subject: identity.sub };
+    }
     return { state: "linked", project, subject: identity.sub };
 }
 

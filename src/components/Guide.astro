@@ -38,22 +38,10 @@ import { discordUrl } from "../lib/discord";
             Add a description, link and cover image. Your cover gets a green dither effect. Photos
             in the feed keep their original colors.
         </p>
-        <p>
-            Once you’ve started your thread, come back here and open <a href="/me">[My project]</a>.
-        </p>
     </div>
 </section>
-<div class="between section ruled">
-    <a class="solid" href={discordUrl()}>
-        [ Start my thread in Discord → ]
-    </a>
-    {Astro.locals.user ? (
-        <a href="/me">[I started my thread →]</a>
-    ) : (
-        <button data-action="in">[Sign in with ID]</button>
-    )}
-</div>
-<p class="bottom muted">
-    Already have a thread? Check your Discord connection in{" "}
-    <a href="https://id.purduehackers.com/">[ID settings]</a> and <a href="/me">[refresh]</a>.
-</p>
+{!Astro.locals.project && (
+    <div class="section ruled">
+        <a href={discordUrl()}>Start a thread in Discord ↗</a>
+    </div>
+)}

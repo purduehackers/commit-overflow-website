@@ -5,7 +5,10 @@ import { listings, limit, query } from "../lib/public";
 const search = Astro.url.searchParams.get("q")?.trim().slice(0, 100) ?? "";
 const alpha = Astro.url.searchParams.get("sort") === "name";
 const all = (await listings()).filter((p) =>
-    (p.title + " @" + p.handle + " " + p.description).toLowerCase().includes(search.toLowerCase()),
+    [p.title, "@" + p.handle, p.displayName, p.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()),
 );
 if (alpha) all.sort((a, b) => a.title.localeCompare(b.title));
 const max = limit(Astro.url, 12);
@@ -17,10 +20,10 @@ const max = limit(Astro.url, 12);
             <h2>Projects</h2>
             <span class="muted">/</span>
             <a class:list={{ white: !alpha }} href={query(Astro.url, { sort: null, limit: null })}>
-                [recently updated]
+                Recently updated
             </a>
             <a class:list={{ white: alpha }} href={query(Astro.url, { sort: "name", limit: null })}>
-                [A–Z]
+                A–Z
             </a>
         </div>
         <form>
@@ -39,19 +42,13 @@ const max = limit(Astro.url, 12);
         <p class="emptyState">
             {search ? "No matches." : "No projects yet."}{" "}
             <a href={search ? "/projects" : "/how"}>
-                {search ? "[Clear search]" : "[Start a project →]"}
+                {search ? "Clear search" : "Start a project →"}
             </a>
         </p>
     )}
-    <div class="between bottom">
-        <div class="links">
-            {max < all.length && (
-                <a href={query(Astro.url, { limit: max + 12 })}>[Load 12 more ↓]</a>
-            )}
-            <span class="muted">
-                {Math.min(max, all.length)} of {all.length} projects
-            </span>
-        </div>
-        <a href="#">[Back to top ↑]</a>
-    </div>
+    {max < all.length && (
+        <a class="bottom" href={query(Astro.url, { limit: max + 12 })}>
+            More projects ↓
+        </a>
+    )}
 </Layout>

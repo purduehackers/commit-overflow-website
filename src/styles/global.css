@@ -74,9 +74,9 @@ summary,
     color: var(--green);
 }
 button {
-    border: 0;
-    padding: 0;
-    background: none;
+    border: 1px solid var(--line);
+    padding: 4px 9px;
+    background: var(--bg);
 }
 a:hover,
 button:hover,
@@ -84,6 +84,13 @@ summary:hover,
 .click:hover {
     text-decoration: underline;
     color: var(--fg);
+}
+button:hover {
+    text-decoration: none;
+    border-color: var(--green);
+}
+.picker button {
+    padding: 0;
 }
 button:disabled {
     opacity: 0.6;
@@ -95,6 +102,7 @@ button:disabled {
 }
 .solid {
     background: var(--green);
+    border-color: transparent;
     color: var(--bg);
     padding: 5px 8px;
     display: inline-block;
@@ -616,9 +624,6 @@ textarea {
         flex-direction: column;
         align-items: flex-start !important;
     }
-    nav .slash {
-        display: none;
-    }
     nav .links .white:first-child {
         width: 100%;
     }
@@ -650,6 +655,7 @@ textarea {
         display: none;
     }
     .post header .inline {
+        flex-wrap: wrap;
         align-items: flex-start;
     }
     .post header {

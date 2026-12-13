@@ -1,7 +1,8 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { eq, and, count, countDistinct } from "drizzle-orm";
 import { z } from "zod";
 import { database } from "./db";
+import { changedProfile, type DirectoryProfile } from "./identity";
 import { projects, updates, covers } from "./schema";
 import { SEASON, dayOf, days, BADGE, previewOwner } from "./dates";
 export const guild = "772576325897945119";
@@ -47,7 +48,7 @@ export const snapshot = z.object({
     thread: snow.refine((id) => id !== announcementThread),
     owner: snow.refine((id) => !previewOwner || id === previewOwner),
     observed: z.number().int().positive(),
-    handle: z.string().min(1).max(64),
+
     avatarHash: z
         .string()
         .regex(/^(?:a_)?[a-f0-9]{32}$/)
@@ -102,7 +103,7 @@ export function normalizedPosts(data: Snapshot) {
         .filter((p) => days.includes(p.day));
 }
 // A complete snapshot makes edits, unmarks, deletions and HTTP retries converge.
-export async function ingest(data: Snapshot) {
+export async function ingest(data: Snapshot, profile?: DirectoryProfile) {
     return database().transaction(async (tx) => {
         const prior = await tx.query.projects.findFirst({
             where: eq(projects.thread, data.thread),
@@ -130,6 +131,8 @@ export async function ingest(data: Snapshot) {
                         synced: data.observed,
                         subject: null,
                         avatarHash: null,
+                        displayName: null,
+                        previousHandle: null,
                         description: "",
                         url: null,
                         title: "Removed",
@@ -151,20 +154,18 @@ export async function ingest(data: Snapshot) {
             }
             return { state: "ok", handle: "removed", days: 0, updates: 0, accepted: [] };
         }
-        let handle = existing?.handle;
-        if (!handle) {
-            const requested =
-                data.handle
-                    .toLowerCase()
-                    .replace(/[^a-z0-9_.-]/g, "")
-                    .slice(0, 32) || "builder";
-            const used = await tx.query.projects.findFirst({
-                where: and(eq(projects.season, SEASON), eq(projects.handle, requested)),
-            });
-            handle = used ? requested + "-" + data.thread.slice(-8) : requested;
+        const person = profile?.discordId === data.owner ? profile : undefined;
+        const change = existing ? changedProfile(existing, person) : undefined;
+        const handle =
+            change?.handle ??
+            existing?.handle ??
+            person?.handle ??
+            "builder-" + createHash("sha256").update(data.thread).digest("hex").slice(0, 12);
+        if (!existing) {
             await tx.insert(projects).values({
                 season: SEASON,
                 handle,
+                displayName: person?.displayName,
                 thread: data.thread,
                 discordId: data.owner,
                 title: data.title,
@@ -176,6 +177,7 @@ export async function ingest(data: Snapshot) {
             .set({
                 synced: data.observed,
                 avatarHash: data.avatarHash,
+                ...change,
                 ...(!existing?.edited ? { title: data.title } : {}),
             })
             .where(eq(projects.thread, data.thread));

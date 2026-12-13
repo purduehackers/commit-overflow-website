@@ -18,14 +18,14 @@ const link = (date: string | null) => query(Astro.url, { day: date, limit: null 
     <div class="links">
         {before && (
             <a rel="prev" href={link(before)}>
-                [← {dateName(before)}]
+                ← {dateName(before)}
             </a>
         )}
         {after && (
             <a rel="next" href={link(after)}>
-                [{dateName(after)} →]
+                {dateName(after)} →
             </a>
         )}
-        <a href={link(null)}>[{reset}]</a>
+        <a href={link(null)}>{reset}</a>
     </div>
 )}

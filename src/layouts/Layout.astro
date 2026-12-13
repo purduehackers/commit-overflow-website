@@ -4,7 +4,7 @@ import Filter from "../components/Filter.astro";
 import Avatar from "../components/Avatar.astro";
 import Wordmark from "../components/Wordmark.astro";
 import { days, today, START } from "../lib/dates";
-import { discordUrl } from "../lib/discord";
+import { recap } from "../lib/dates";
 interface Props {
     title: string;
     home?: boolean;
@@ -17,7 +17,8 @@ const routes = [
     ["/projects", "Projects"],
     ["/how", "How it works"],
 ];
-const active = Astro.url.pathname.startsWith("/@") ? "/projects" : Astro.url.pathname;
+const active = Astro.url.pathname;
+const mine = Astro.locals.project && active === "/@" + Astro.locals.project.handle;
 const seasonDays = days.filter((day) => day >= START);
 const index = seasonDays.indexOf(today());
 ---
@@ -66,33 +67,38 @@ const index = seasonDays.indexOf(today());
         <nav class="between">
             <div class="links">
                 {!home && (
-                    <>
-                        <a href="/" class="white">
-                            ▦ Commit Overflow
-                        </a>
-                        <span class="slash">/</span>
-                    </>
-                )}
-                {routes.map(([path, label]) => (
-                    <a aria-current={active === path ? "page" : undefined} href={path}>
-                        [{label}]
+                    <a href="/" class="white">
+                        ▦ Commit Overflow
                     </a>
-                ))}
+                )}
+                {routes
+                    .filter(([path]) => home || path !== "/")
+                    .map(([path, label]) =>
+                        active === path ? (
+                            <span aria-current="page">{label}</span>
+                        ) : (
+                            <a href={path}>{label}</a>
+                        ),
+                    )}
             </div>
             {logged ? (
                 <div class="links">
-                    <a href="/me" class="inline">
-                        {Astro.locals.project && (
-                            <Avatar project={Astro.locals.project} size={20} />
-                        )}
-                        [My project]
-                    </a>
-                    <button data-action="out">[Sign out]</button>
+                    {active !== "/me" && !mine && (
+                        <a href="/me" class="inline">
+                            {Astro.locals.project && (
+                                <Avatar project={Astro.locals.project} size={20} />
+                            )}
+                            My project
+                        </a>
+                    )}
+                    <button data-action="out">Sign out</button>
                 </div>
             ) : (
-                <button data-action="in" class="solid">
-                    [ Sign in with ID ]
-                </button>
+                active !== "/me" && (
+                    <button data-action="in" class="solid">
+                        Sign in with ID
+                    </button>
+                )
             )}
         </nav>
         <p class="error" id="alert" role="alert" hidden></p>
@@ -106,11 +112,7 @@ const index = seasonDays.indexOf(today());
             <p>
                 Made with &lt;3 by <a href="https://purduehackers.com">Purdue Hackers</a>
             </p>
-            <div class="links">
-                <a href={discordUrl()}>[Discord]</a>
-                <a href="/2025">[2025 archive]</a>
-                <a href="/how">[How it works]</a>
-            </div>
+            <a href={recap}>2025 recap</a>
         </footer>
         <script>
             document.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach(
@@ -118,11 +120,6 @@ const index = seasonDays.indexOf(today());
                     (b.onclick = async () => {
                         b.disabled = true;
                         try {
-                            if (b.dataset.action === "copy") {
-                                await navigator.clipboard.writeText(location.href);
-                                b.textContent = "[Copied!]";
-                                return;
-                            }
                             const login = b.dataset.action === "in";
                             const response = await fetch(
                                 "/api/auth/" + (login ? "sign-in/social" : "sign-out"),
@@ -147,10 +144,7 @@ const index = seasonDays.indexOf(today());
                         } catch {
                             const box = document.getElementById("alert")!;
                             box.hidden = false;
-                            box.textContent =
-                                b.dataset.action === "copy"
-                                    ? "Copy the link from your browser address bar."
-                                    : "Could not reach ID. Please try again.";
+                            box.textContent = "Could not reach ID. Please try again.";
                         } finally {
                             b.disabled = false;
                         }

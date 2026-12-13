@@ -1,8 +1,10 @@
 import { defineMiddleware } from "astro:middleware";
 import { auth } from "./lib/auth";
 import { claimedProject } from "./lib/identity";
+import { recap } from "./lib/dates";
 export const onRequest = defineMiddleware(async (ctx, next) => {
     const path = ctx.url.pathname;
+    if (path === "/2025") return ctx.redirect(recap, 301);
     ctx.locals.user = null;
     // Vercel also gives each build a unique host. Start OAuth on the registered
     // branch alias so the callback receives the state cookie set at sign-in.

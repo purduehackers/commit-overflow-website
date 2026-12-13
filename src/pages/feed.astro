@@ -15,7 +15,8 @@ const rows = (await listings())
         ({ item, post }) =>
             (mode !== "first" || item.posts.at(-1) === post) &&
             (mode !== "images" || post.attachments.some((f) => f.type === "image")) &&
-            ("@" + item.handle + " " + item.title + " " + post.content)
+            ["@" + item.handle, item.displayName, item.title, post.content]
+                .join(" ")
                 .toLowerCase()
                 .includes(term.toLowerCase()),
     );
@@ -46,7 +47,7 @@ const max = limit(Astro.url, 20);
                         class:list={{ white: mode === k }}
                         href={query(Astro.url, { show: k, limit: null })}
                     >
-                        [{label}]
+                        {label}
                     </a>
                 ))}
             </div>
@@ -67,15 +68,14 @@ const max = limit(Astro.url, 20);
             <p class="emptyState">
                 No updates here yet.{" "}
                 <a href={day || term || mode ? "/feed" : "/how"}>
-                    {day || term || mode ? "[Reset filters]" : "[How to post]"}
+                    {day || term || mode ? "Reset filters" : "How to post"}
                 </a>
             </p>
         )}
         <div class="bottom between">
             {filtered.length > max && (
-                <a href={query(Astro.url, { limit: max + 20 })}>[Load more updates ↓]</a>
+                <a href={query(Astro.url, { limit: max + 20 })}>More updates ↓</a>
             )}
-            <a href="#">[Back to top ↑]</a>
         </div>
     </section>
 </Layout>
