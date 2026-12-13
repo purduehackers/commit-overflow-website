@@ -1,0 +1,68 @@
+---
+import { discordUrl } from "../lib/discord";
+import Avatar from "./Avatar.astro";
+---
+
+<section class="split section ruled">
+    <div class="stack">
+        <h2>How to play</h2>
+        {[
+            [
+                "Choose one project.",
+                "Start a thread in the Commit Overflow forum. Name it after your project and tell us what you want to make.",
+            ],
+            [
+                "Post progress in your thread.",
+                "Show us what changed with a link, a photo or a video. Build on 10 different days to earn your badge. Days start at 6 am in Indianapolis.",
+            ],
+            [
+                "React with 🟩.",
+                "Wack Hacker adds the marked update to your public project and the community feed. Look for ✅. Unmark the post to remove it from the site.",
+            ],
+        ].map(([label, detail], i) => (
+            <div class="step">
+                <span class="green">0{i + 1}</span>
+                <div>
+                    <p>{label}</p>
+                    <p class="muted">{detail}</p>
+                </div>
+            </div>
+        ))}
+    </div>
+    <div class="stack">
+        <div class="between">
+            <h2>Pen plotter</h2>
+            <span class="muted">example thread</span>
+        </div>
+        <div class="post">
+            <div class="inline">
+                <Avatar handle="pip" />
+                <span class="green">@pip</span>
+            </div>
+            <p>all four corners finally meet! i think it’s ready for a postcard.</p>
+            <img
+                src="/images/plotter.jpg"
+                width="364"
+                alt="A pen mounted on a repurposed 3D printer"
+            />
+            <div class="inline">
+                <span class="square"></span> 1 <span class="green">✅ 1</span>
+                <span class="muted">└→ synced to the feed</span>
+            </div>
+        </div>
+    </div>
+</section>
+<div class="between section ruled">
+    <a class="solid" href={discordUrl()}>
+        [ Start my thread in Discord → ]
+    </a>
+    {Astro.locals.user ? (
+        <a href="/me">[I started my thread →]</a>
+    ) : (
+        <button data-action="in">[Sign in with ID]</button>
+    )}
+</div>
+<p class="bottom muted">
+    Already have a thread? Check your Discord connection in{" "}
+    <a href="https://id.purduehackers.com/">[ID settings]</a> and <a href="/me">[refresh]</a>.
+</p>

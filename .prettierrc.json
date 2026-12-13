@@ -1,0 +1,15 @@
+{
+    "plugins": [
+        "prettier-plugin-astro"
+    ],
+    "printWidth": 100,
+    "tabWidth": 4,
+    "overrides": [
+        {
+            "files": "*.astro",
+            "options": {
+                "parser": "astro"
+            }
+        }
+    ]
+}

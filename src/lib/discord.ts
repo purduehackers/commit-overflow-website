@@ -1,385 +1,186 @@
-import { DISCORD_BOT_TOKEN } from "astro:env/server";
-import { cacheGet, cacheSet, TTL } from "./redis";
-
-const DISCORD_API = "https://discord.com/api/v10";
-const FETCH_TIMEOUT_MS = 10000;
-
-const RATE_LIMIT_CONFIG = {
-    maxRetries: 3,
-    baseDelayMs: 1000,
-    maxDelayMs: 10000,
-    requestsPerSecond: 5,
-};
-
-interface QueuedRequest<T> {
-    execute: () => Promise<T>;
-    resolve: (value: T) => void;
-    reject: (error: Error) => void;
-    retries: number;
+import { createHmac, timingSafeEqual } from "node:crypto";
+import { eq, and, count, countDistinct } from "drizzle-orm";
+import { z } from "zod";
+import { database } from "./db";
+import { projects, updates, covers } from "./schema";
+import { SEASON, dayOf, days, BADGE } from "./dates";
+export const guild = "772576325897945119";
+export const forum = process.env.DISCORD_FORUM_ID || "1581759908079214844";
+export const discordUrl = (thread = forum, message?: string) =>
+    `https://discord.com/channels/${guild}/${thread}${message ? "/" + message : ""}`;
+const snow = z.string().regex(/^\d{15,22}$/);
+export const viewRequest = z.object({ action: z.literal("view"), owner: snow }).strict();
+export async function publicProgress(owner: string) {
+    const [found] = await database()
+        .select({
+            handle: projects.handle,
+            updates: count(updates.message),
+            days: countDistinct(updates.day),
+        })
+        .from(projects)
+        .leftJoin(updates, eq(projects.thread, updates.thread))
+        .where(
+            and(
+                eq(projects.season, SEASON),
+                eq(projects.discordId, owner),
+                eq(projects.retired, false),
+            ),
+        )
+        .groupBy(projects.thread);
+    return found ? { ...found, goal: BADGE } : null;
 }
-
-class RateLimitedQueue {
-    private queue: QueuedRequest<unknown>[] = [];
-    private processing = false;
-    private lastRequestTime = 0;
-    private rateLimitResetAt = 0;
-
-    async add<T>(execute: () => Promise<T>): Promise<T> {
-        return new Promise((resolve, reject) => {
-            this.queue.push({
-                execute,
-                resolve: resolve as (value: unknown) => void,
-                reject,
-                retries: 0,
+const attachment = z.object({
+    url: z
+        .url()
+        .max(2048)
+        .refine((v) =>
+            /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\//.test(v),
+        ),
+    alt: z.string().max(1024),
+    type: z.enum(["image", "video", "file"]),
+});
+export const snapshot = z.object({
+    guild: z.literal(guild),
+    forum: z.literal(forum),
+    thread: snow,
+    owner: snow,
+    observed: z.number().int().positive(),
+    handle: z.string().min(1).max(64),
+    title: z.string().min(1).max(100),
+    created: z.number().int().positive(),
+    deleted: z.boolean().optional(),
+    posts: z
+        .array(
+            z.object({
+                message: snow,
+                author: snow,
+                posted: z.number().int().positive(),
+                content: z.string().max(5000),
+                attachments: z.array(attachment).max(10),
+                replies: z.number().int().min(0),
+            }),
+        )
+        .max(500),
+});
+type Snapshot = z.infer<typeof snapshot>;
+export function validSignature(
+    body: string,
+    timestamp: string,
+    mac: string,
+    key: string,
+    now = Date.now(),
+) {
+    if (
+        key.length < 32 ||
+        !/^\d{13}$/.test(timestamp) ||
+        Math.abs(now - Number(timestamp)) > 300_000 ||
+        !/^\w{64}$/.test(mac) ||
+        !/^[a-f0-9]+$/.test(mac)
+    )
+        return false;
+    const expected = createHmac("sha256", key)
+        .update(timestamp + "." + body)
+        .digest();
+    return timingSafeEqual(expected, Buffer.from(mac, "hex"));
+}
+export function normalizedPosts(data: Snapshot) {
+    if (data.deleted) return [];
+    return data.posts
+        .filter((p) => p.author === data.owner && p.message !== data.thread)
+        .map(({ author: _author, ...p }) => ({
+            ...p,
+            thread: data.thread,
+            day: dayOf(p.posted),
+        }))
+        .filter((p) => days.includes(p.day));
+}
+// A complete snapshot makes edits, unmarks, deletions and HTTP retries converge.
+export async function ingest(data: Snapshot) {
+    return database().transaction(async (tx) => {
+        const prior = await tx.query.projects.findFirst({
+            where: eq(projects.thread, data.thread),
+        });
+        if (prior?.retired || (prior && prior.discordId !== data.owner)) return { state: "stale" };
+        const existing =
+            prior ??
+            (await tx.query.projects.findFirst({
+                where: and(eq(projects.season, SEASON), eq(projects.discordId, data.owner)),
+            }));
+        if (existing && existing.thread !== data.thread)
+            return { state: "duplicate", thread: existing.thread };
+        if (existing?.synced && existing.synced >= data.observed)
+            return { state: "stale", handle: existing.handle };
+        if (data.deleted) {
+            // Preserve a tombstone, so retries cannot revive a thread or block a replacement.
+            if (existing) {
+                await tx.delete(updates).where(eq(updates.thread, data.thread));
+                await tx.delete(covers).where(eq(covers.thread, data.thread));
+                await tx
+                    .update(projects)
+                    .set({
+                        retired: true,
+                        season: "retired:" + data.thread,
+                        synced: data.observed,
+                        subject: null,
+                        description: "",
+                        url: null,
+                        title: "Removed",
+                        handle: "removed",
+                        coverVersion: -1,
+                    })
+                    .where(eq(projects.thread, data.thread));
+            } else {
+                await tx
+                    .insert(projects)
+                    .values({
+                        season: "retired:" + data.thread,
+                        retired: true,
+                        synced: data.observed,
+                        created: data.created,
+                        discordId: data.owner,
+                        thread: data.thread,
+                        handle: "removed",
+                        title: "Removed",
+                    });
+            }
+            return { state: "ok", handle: "removed", days: 0, updates: 0, accepted: [] };
+        }
+        let handle = existing?.handle;
+        if (!handle) {
+            const requested =
+                data.handle
+                    .toLowerCase()
+                    .replace(/[^a-z0-9_.-]/g, "")
+                    .slice(0, 32) || "builder";
+            const used = await tx.query.projects.findFirst({
+                where: and(eq(projects.season, SEASON), eq(projects.handle, requested)),
             });
-            this.processQueue();
-        });
-    }
-
-    private async processQueue(): Promise<void> {
-        if (this.processing || this.queue.length === 0) return;
-        this.processing = true;
-
-        while (this.queue.length > 0) {
-            const now = Date.now();
-
-            if (this.rateLimitResetAt > now) {
-                const waitTime = this.rateLimitResetAt - now;
-                await this.delay(waitTime);
-                continue;
-            }
-
-            const minInterval = 1000 / RATE_LIMIT_CONFIG.requestsPerSecond;
-            const timeSinceLastRequest = now - this.lastRequestTime;
-            if (timeSinceLastRequest < minInterval) {
-                await this.delay(minInterval - timeSinceLastRequest);
-            }
-
-            const request = this.queue.shift()!;
-            this.lastRequestTime = Date.now();
-
-            try {
-                const result = await request.execute();
-                request.resolve(result);
-            } catch (error) {
-                if (error instanceof RateLimitError) {
-                    this.rateLimitResetAt = Date.now() + error.retryAfterMs;
-
-                    if (request.retries < RATE_LIMIT_CONFIG.maxRetries) {
-                        request.retries++;
-                        this.queue.unshift(request);
-                    } else {
-                        request.reject(new Error("Max retries exceeded for rate limit"));
-                    }
-                } else if (error instanceof RetryableError && request.retries < RATE_LIMIT_CONFIG.maxRetries) {
-                    request.retries++;
-                    const backoffDelay = Math.min(
-                        RATE_LIMIT_CONFIG.baseDelayMs * Math.pow(2, request.retries),
-                        RATE_LIMIT_CONFIG.maxDelayMs,
-                    );
-                    await this.delay(backoffDelay);
-                    this.queue.unshift(request);
-                } else {
-                    request.reject(error instanceof Error ? error : new Error(String(error)));
-                }
-            }
+            handle = used ? requested + "-" + data.thread.slice(-8) : requested;
+            await tx
+                .insert(projects)
+                .values({
+                    season: SEASON,
+                    handle,
+                    thread: data.thread,
+                    discordId: data.owner,
+                    title: data.title,
+                    created: data.created,
+                });
         }
-
-        this.processing = false;
-    }
-
-    private delay(ms: number): Promise<void> {
-        return new Promise((resolve) => setTimeout(resolve, ms));
-    }
-}
-
-class RateLimitError extends Error {
-    constructor(public retryAfterMs: number) {
-        super(`Rate limited, retry after ${retryAfterMs}ms`);
-    }
-}
-
-class RetryableError extends Error {
-    constructor(message: string) {
-        super(message);
-    }
-}
-
-const discordQueue = new RateLimitedQueue();
-
-async function queuedDiscordFetch<T>(url: string): Promise<T | null> {
-    return discordQueue.add(async () => {
-        const response = await fetch(url, {
-            headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}` },
-        });
-
-        if (response.status === 429) {
-            const retryAfter = response.headers.get("Retry-After");
-            const retryAfterMs = retryAfter ? parseFloat(retryAfter) * 1000 : 1000;
-            throw new RateLimitError(retryAfterMs);
-        }
-
-        if (response.status >= 500) {
-            throw new RetryableError(`Server error: ${response.status}`);
-        }
-
-        if (!response.ok) {
-            return null;
-        }
-
-        return response.json() as Promise<T>;
+        await tx
+            .update(projects)
+            .set({ synced: data.observed, ...(!existing?.edited ? { title: data.title } : {}) })
+            .where(eq(projects.thread, data.thread));
+        const posts = normalizedPosts(data);
+        await tx.delete(updates).where(eq(updates.thread, data.thread));
+        for (let i = 0; i < posts.length; i += 50)
+            await tx.insert(updates).values(posts.slice(i, i + 50));
+        return {
+            state: "ok",
+            handle,
+            days: new Set(posts.map((p) => p.day)).size,
+            updates: posts.length,
+            accepted: posts.map((p) => p.message),
+        };
     });
 }
-
-function createTimeoutSignal(): AbortSignal {
-    return AbortSignal.timeout(FETCH_TIMEOUT_MS);
-}
-
-interface DiscordUser {
-    id: string;
-    username: string;
-    avatar: string | null;
-    discriminator: string;
-    global_name: string | null;
-}
-
-interface DiscordChannel {
-    id: string;
-    name: string;
-    type: number;
-}
-
-interface DiscordRole {
-    id: string;
-    name: string;
-    color: number;
-}
-
-export async function getRole(roleId: string): Promise<DiscordRole | null> {
-    const roles = await getGuildRoles(COMMIT_OVERFLOW_GUILD_ID);
-    return roles.find((r) => r.id === roleId) || null;
-}
-
-export async function getDiscordUser(userId: string): Promise<DiscordUser | null> {
-    const cacheKey = `discord:user:${userId}`;
-    const cached = await cacheGet<DiscordUser>(cacheKey);
-    if (cached) return cached;
-
-    try {
-        const response = await fetch(`${DISCORD_API}/users/${userId}`, {
-            headers: {
-                Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
-            },
-            signal: createTimeoutSignal(),
-        });
-
-        if (!response.ok) {
-            return null;
-        }
-
-        const user: DiscordUser = await response.json();
-        await cacheSet(cacheKey, user, TTL.DISCORD_USER);
-        return user;
-    } catch {
-        return null;
-    }
-}
-
-export function getAvatarUrl(userId: string, avatarHash: string | null, size: number = 32): string {
-    if (avatarHash) {
-        const ext = avatarHash.startsWith("a_") ? "gif" : "png";
-        return `https://cdn.discordapp.com/avatars/${userId}/${avatarHash}.${ext}?size=${size}`;
-    }
-
-    const defaultAvatarIndex = Number(BigInt(userId) >> 22n) % 6;
-    return `https://cdn.discordapp.com/embed/avatars/${defaultAvatarIndex}.png`;
-}
-
-export function getThreadUrl(guildId: string, threadId: string): string {
-    return `https://discord.com/channels/${guildId}/${threadId}`;
-}
-
-export const COMMIT_OVERFLOW_GUILD_ID = "772576325897945119";
-export const COMMIT_OVERFLOW_FORUM_ID = "1452388241796894941";
-
-interface DiscordThread {
-    id: string;
-    name: string;
-    owner_id: string;
-    message_count: number;
-    member_count: number;
-}
-
-interface ThreadsResponse {
-    threads: DiscordThread[];
-    has_more: boolean;
-}
-
-export async function getForumThreads(): Promise<DiscordThread[]> {
-    const cacheKey = "discord:threads:forum";
-    const cachedThreads = await cacheGet<DiscordThread[]>(cacheKey);
-    if (cachedThreads) return cachedThreads;
-
-    try {
-        const [activeRes, archivedRes] = await Promise.all([
-            fetch(`${DISCORD_API}/guilds/${COMMIT_OVERFLOW_GUILD_ID}/threads/active`, {
-                headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}` },
-                signal: createTimeoutSignal(),
-            }),
-            fetch(
-                `${DISCORD_API}/channels/${COMMIT_OVERFLOW_FORUM_ID}/threads/archived/public?limit=100`,
-                {
-                    headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}` },
-                    signal: createTimeoutSignal(),
-                },
-            ),
-        ]);
-
-        const allThreads: DiscordThread[] = [];
-
-        if (activeRes.ok) {
-            const activeData = await activeRes.json();
-            const forumThreads = (activeData.threads || []).filter(
-                (t: DiscordThread & { parent_id?: string }) =>
-                    t.parent_id === COMMIT_OVERFLOW_FORUM_ID,
-            );
-            allThreads.push(...forumThreads);
-        }
-
-        if (archivedRes.ok) {
-            const archivedData: ThreadsResponse = await archivedRes.json();
-            allThreads.push(...(archivedData.threads || []));
-        }
-
-        const uniqueThreads = Array.from(new Map(allThreads.map((t) => [t.id, t])).values());
-
-        await cacheSet(cacheKey, uniqueThreads, TTL.FORUM_THREADS);
-        return uniqueThreads;
-    } catch {
-        return [];
-    }
-}
-
-interface MessageSnapshotFields {
-    content: string;
-    attachments: Attachment[];
-    embeds: unknown[];
-    timestamp: string;
-    edited_timestamp: string | null;
-    flags: number;
-    mentions: unknown[];
-    mention_roles: string[];
-    type: number;
-}
-
-export interface Attachment {
-    url: string;
-    content_type?: string;
-    filename: string;
-    title?: string;
-}
-
-interface MessageSnapshot {
-    message: MessageSnapshotFields;
-}
-
-interface MessageReference {
-    type?: number; // 0 = reply, 1 = forward
-    message_id?: string;
-    channel_id?: string;
-    guild_id?: string;
-}
-
-interface DiscordMessage {
-    id: string;
-    content: string;
-    author: {
-        id: string;
-        username: string;
-    };
-    attachments: Attachment[];
-    message_reference?: MessageReference;
-    message_snapshots?: MessageSnapshot[];
-}
-
-export async function getDiscordMessage(
-    channelId: string,
-    messageId: string,
-): Promise<DiscordMessage | null> {
-    const cacheKey = `discord:message:${channelId}:${messageId}`;
-    const cachedMessage = await cacheGet<DiscordMessage>(cacheKey);
-    if (cachedMessage) return cachedMessage;
-
-    try {
-        const message = await queuedDiscordFetch<DiscordMessage>(
-            `${DISCORD_API}/channels/${channelId}/messages/${messageId}`,
-        );
-
-        if (message) {
-            await cacheSet(cacheKey, message, TTL.DISCORD_MESSAGE);
-        }
-        return message;
-    } catch {
-        return null;
-    }
-}
-
-export async function getCommitOverflowStats(): Promise<{
-    totalMessages: number;
-    activeHackers: number;
-    threadCount: number;
-}> {
-    const threads = await getForumThreads();
-
-    const totalMessages = threads.reduce((sum, t) => sum + (t.message_count || 0), 0);
-    const uniqueOwners = new Set(threads.map((t) => t.owner_id));
-
-    return {
-        totalMessages,
-        activeHackers: uniqueOwners.size,
-        threadCount: threads.length,
-    };
-}
-
-export async function getDiscordChannel(channelId: string): Promise<DiscordChannel | null> {
-    const cacheKey = `discord:channel:${channelId}`;
-    const cachedChannel = await cacheGet<DiscordChannel>(cacheKey);
-    if (cachedChannel) return cachedChannel;
-
-    try {
-        const response = await fetch(`${DISCORD_API}/channels/${channelId}`, {
-            headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}` },
-            signal: createTimeoutSignal(),
-        });
-
-        if (!response.ok) return null;
-
-        const channel: DiscordChannel = await response.json();
-        await cacheSet(cacheKey, channel, TTL.DISCORD_CHANNEL);
-        return channel;
-    } catch {
-        return null;
-    }
-}
-
-export async function getGuildRoles(guildId: string): Promise<DiscordRole[]> {
-    const cacheKey = `discord:roles:${guildId}`;
-    const cachedRoles = await cacheGet<DiscordRole[]>(cacheKey);
-    if (cachedRoles) return cachedRoles;
-
-    try {
-        const response = await fetch(`${DISCORD_API}/guilds/${guildId}/roles`, {
-            headers: { Authorization: `Bot ${DISCORD_BOT_TOKEN}` },
-            signal: createTimeoutSignal(),
-        });
-
-        if (!response.ok) return [];
-
-        const roles: DiscordRole[] = await response.json();
-        await cacheSet(cacheKey, roles, TTL.DISCORD_ROLE);
-        return roles;
-    } catch {
-        return [];
-    }
-}
-

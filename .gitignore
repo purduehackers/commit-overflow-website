@@ -25,3 +25,9 @@ pnpm-debug.log*
 .idea/
 .vercel
 .env*.local
+
+# Local libSQL databases, fixtures and development logs
+.local/
+*.db*
+.env.*
+!.env.example

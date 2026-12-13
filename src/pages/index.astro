@@ -1,24 +1,111 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import Header from "../components/Header.astro";
-import Summary from "../components/Summary.astro";
-import { CommitChart } from "../components/CommitChart";
-import Welcome from "../components/Welcome.astro";
-import Footer from "../components/Footer.astro";
+import Cards from "../components/Cards.astro";
+import Graph from "../components/Graph.astro";
+import { GOAL, days, today, activeDay, dateName, plural } from "../lib/dates";
+import { discordUrl } from "../lib/discord";
+import { listings, sample, query } from "../lib/public";
+const all = await listings();
+const builders = days.map((_, i) => all.filter((p) => p.counts[i] > 0).length);
+const totals = days.map((_, i) => all.reduce((sum, p) => sum + p.counts[i], 0));
+const current = builders.reduce((a, b) => a + b, 0);
+const chosen =
+    activeDay(Astro.url.searchParams.get("day")) ??
+    days.findLast((_, i) => builders[i] > 0) ??
+    (days.includes(today()) ? today() : days[0]);
+const pos = days.indexOf(chosen);
+const updates = Astro.url.searchParams.get("by") === "updates";
+const previews = sample(all, chosen);
 ---
 
-<Layout title="Commit Overflow 2025 | Purdue Hackers">
-    <Header />
-
-    <Welcome />
-
-    <hr class="divider" />
-
-    <Summary />
-
-    <hr class="divider" />
-
-    <CommitChart client:load />
-
-    <Footer />
+<Layout title="Community" home>
+    <section class="intro">
+        <div class="between">
+            <p>Work on one project for 10 days over break. Post in your Discord thread.</p>
+            <a href={discordUrl()}>[Start a thread →]</a>
+        </div>
+        <p class="muted">
+            React with <span class="square" aria-label="green square" role="img"></span> to post an
+            update on your project page and in the public feed.
+        </p>
+    </section>
+    <section id="activity">
+        <div class="between">
+            <h2>
+                Community goal{" "}
+                <span class="muted">
+                    · {current.toLocaleString("en-US")} / {GOAL.toLocaleString("en-US")} days of
+                    making
+                </span>
+            </h2>
+            <span class="muted">
+                {plural(all.length, "builder")}　/　
+                {plural(
+                    totals.reduce((a, b) => a + b, 0),
+                    "update",
+                )}
+            </span>
+        </div>
+        <div
+            class="progress"
+            role="progressbar"
+            aria-label="Days of making"
+            aria-valuemax={GOAL}
+            aria-valuenow={Math.min(GOAL, current)}
+        >
+            <div style={{ width: Math.min((current * 100) / GOAL, 100) + "%" }}></div>
+        </div>
+        <div class="between muted">
+            <p>Each person counts once per day. Pick a date to see their work.</p>
+            <div class="links">
+                <a
+                    class:list={{ white: !updates }}
+                    href={query(Astro.url, { by: null }) + "#activity"}
+                >
+                    [builders]
+                </a>
+                <a
+                    class:list={{ white: updates }}
+                    href={query(Astro.url, { by: "updates" }) + "#activity"}
+                >
+                    [updates]
+                </a>
+            </div>
+        </div>
+        <Graph
+            counts={updates ? totals : builders}
+            selected={chosen}
+            large
+            unit={updates ? "update" : "builder"}
+        />
+        <div class="between picked">
+            <p>
+                <span class="green">└→</span> Projects updated on {dateName(chosen)}{" "}
+                <span class="muted"> / {plural(builders[pos], "builder")}</span>
+            </p>
+            {totals[pos] > 0 && (
+                <a href={"/feed?day=" + chosen}>[See all {plural(totals[pos], "update")} →]</a>
+            )}
+        </div>
+        {previews.length ? (
+            <Cards items={previews} day={chosen} />
+        ) : (
+            <p class="emptyState">
+                {today() < days[0]
+                    ? "The graph starts on Dec 21. Set up your thread now to join in."
+                    : "No updates for this day yet."}{" "}
+                <a href="/projects">[Browse projects →]</a>
+            </p>
+        )}
+    </section>
+    <div class="between bottom muted">
+        {Astro.locals.user ? (
+            <a href="/me">[My project →]</a>
+        ) : (
+            <>
+                <p>Already posting in Discord? Sign in with ID to customize your project page.</p>
+                <button data-action="in">[Sign in with ID]</button>
+            </>
+        )}
+    </div>
 </Layout>

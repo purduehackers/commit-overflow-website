@@ -1,14 +1,81 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import Header from "../components/Header.astro";
-import Footer from "../components/Footer.astro";
-import { LiveFeed } from "../components/LiveFeed";
+import Graph from "../components/Graph.astro";
+import Posts from "../components/Posts.astro";
+import Pager from "../components/Pager.astro";
+import { days, activeDay, dateName, plural } from "../lib/dates";
+import { listings, limit, query } from "../lib/public";
+const params = Astro.url.searchParams;
+const day = activeDay(params.get("day"));
+const mode = params.get("show") ?? "";
+const term = params.get("q")?.trim().slice(0, 100) ?? "";
+const rows = (await listings())
+    .flatMap((item) => item.posts.map((post) => ({ item, post })))
+    .filter(
+        ({ item, post }) =>
+            (mode !== "first" || item.posts.at(-1) === post) &&
+            (mode !== "images" || post.attachments.some((f) => f.type === "image")) &&
+            ("@" + item.handle + " " + item.title + " " + post.content)
+                .toLowerCase()
+                .includes(term.toLowerCase()),
+    );
+const counts = days.map((d) => rows.filter((e) => e.post.day === d).length);
+const filtered = rows
+    .filter((e) => !day || e.post.day === day)
+    .sort((a, b) => b.post.posted - a.post.posted);
+const max = limit(Astro.url, 20);
 ---
 
-<Layout title="Feed | Commit Overflow 2025 | Purdue Hackers">
-    <Header />
-
-    <LiveFeed client:load />
-
-    <Footer />
+<Layout title="Community feed">
+    <section id="feed">
+        <div class="between feedTitle">
+            <h2>Community feed {day && <span class="muted"> / {dateName(day)}</span>}</h2>
+            <Pager day={day} counts={counts} reset="All dates" />
+        </div>
+        <Graph counts={counts} selected={day} />
+        <div class="between section ruled">
+            <div class="links">
+                {plural(filtered.length, "update")}
+                <span class="slash">/</span>
+                {[
+                    ["", "all"],
+                    ["first", "first posts"],
+                    ["images", "with images"],
+                ].map(([k, label]) => (
+                    <a
+                        class:list={{ white: mode === k }}
+                        href={query(Astro.url, { show: k, limit: null })}
+                    >
+                        [{label}]
+                    </a>
+                ))}
+            </div>
+            <form>
+                {day && <input type="hidden" name="day" value={day} />}
+                {mode && <input type="hidden" name="show" value={mode} />}
+                <input
+                    type="search"
+                    name="q"
+                    aria-label="Search updates"
+                    value={term}
+                    placeholder="/ Find a project or person"
+                />
+            </form>
+        </div>
+        <Posts entries={filtered.slice(0, max)} filtered={!!day} community />
+        {!filtered.length && (
+            <p class="emptyState">
+                No updates here yet.{" "}
+                <a href={day || term || mode ? "/feed" : "/how"}>
+                    {day || term || mode ? "[Reset filters]" : "[How to post]"}
+                </a>
+            </p>
+        )}
+        <div class="bottom between">
+            {filtered.length > max && (
+                <a href={query(Astro.url, { limit: max + 20 })}>[Load more updates ↓]</a>
+            )}
+            <a href="#">[Back to top ↑]</a>
+        </div>
+    </section>
 </Layout>

@@ -1,107 +1,43 @@
 # Commit Overflow
 
-> **21 Days of Code.** Purdue Hackers' annual winter break coding challenge.
+The winter project site for Purdue Hackers. One Discord forum thread becomes one public project. Members mark updates with 🟩, and [Wack Hacker](https://github.com/purduehackers/wack-hacker) sends them to this Astro server. A builder can claim the page through Purdue Hackers ID and edit its title, description, link and cover.
 
-![Commit Overflow Screenshot](TODO: Add screenshot)
+## Try it locally
 
-This repository contains the source code for the Commit Overflow 2025-2026 website. It tracks participants' daily git commits, visualizing their progress and maintaining a live leaderboard during the event (Dec 22, 2025 - Jan 12, 2026).
+Use Node 24 and Bun. The demo loads five sample projects into a separate local libSQL file. It cannot seed a remote database.
 
-## Tech Stack
-
-Built with the [T3 Stack](https://create.t3.gg/) philosophy in mind, but adapted for the edge.
-
-- **Framework:** [Astro 5](https://astro.build/) (SSR)
-- **UI:** React 19, Tailwind CSS
-- **Database:** Cloudflare D1
-- **Cache/KV:** Redis over TCP/TLS
-- **Integrations:** Discord API
-- **Deployment:** Vercel
-
-## Local Development
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v18+) or [Bun](https://bun.sh/) (recommended)
-- Git
-
-### Environment Variables
-
-Create a `.env` file in the root directory with the following keys (see `env.ts` for schema):
-
-```bash
-# Cloudflare D1 (Database)
-D1_ACCOUNT_ID=
-D1_DATABASE_ID=
-D1_API_TOKEN=
-
-# Discord API (Auth & Bot)
-DISCORD_CLIENT_ID=
-DISCORD_BOT_TOKEN=
-
-# Redis (use rediss:// with the commit ACL user in production)
-REDIS_URL=redis://localhost:6379
+```sh
+bun install --frozen-lockfile
+cp .env.example .env.local
+bun run demo
 ```
 
-### Running Locally
+Open [the community graph](http://localhost:4321), [a project on Dec 28](http://localhost:4321/@rio?day=2026-12-28), [the feed](http://localhost:4321/feed) or [the gallery](http://localhost:4321/projects). Fictional owners have no ID accounts. To try real claims, configure ID and a test bridge, then use `bun run db:migrate` and `bun dev` with your own local file.
 
-```bash
-# Install dependencies
-bun install
-
-# Start development server
-bun dev
+```sh
+bun run lint
+bun run test
+bun run build
 ```
 
-The site will be available at `http://localhost:4321`.
+Tests use temporary databases, a local OpenID provider and fixtures. They make no posts to Discord. Run `bun run db:generate` after a schema change, review the SQL, then apply it with `bun run db:migrate`.
 
-### Commands
+## How data moves
 
-| Command       | Description                          |
-| :------------ | :----------------------------------- |
-| `bun dev`     | Start local dev server               |
-| `bun build`   | Type-check and build for production  |
-| `bun preview` | Preview the production build locally |
-| `bun lint`    | Run Oxlint for code analysis         |
-| `bun format`  | Format code with Oxfmt               |
+- The bot watches [the 2026 forum](https://discord.com/channels/772576325897945119/1581759908079214844). It grants the season role and pins a welcome message. Only marked updates by the thread owner enter the feed. Each snapshot includes attachments and reply counts. The starter supplies the project name.
+- The bot signs the raw UTF-8 request body for `POST /api/discord` using HMAC-SHA256 over `timestamp.body`. The timestamp in `x-commit-time` is in milliseconds, and `x-commit-signature` is lowercase hex. The server accepts five minutes of clock skew. The same endpoint accepts a signed `{"action":"view","owner":"…"}` for the Discord progress command.
+- The database keys a project by thread ID and an update by Discord message ID. A newer snapshot replaces only that project's updates in one transaction. Unmarking or deleting an update removes it. Deleting the thread retires the project and frees its owner's slot. The bot refreshes signed Discord media links every three hours. Feed media stays in color. Uploaded or chosen covers are resized and dithered to a four-color PNG. Until a builder selects a cover, the most recent image is dithered in the browser.
+- The homepage counts distinct builders per day. Selecting a date ranks the active project IDs by a hash of the date and thread ID, then shows the first three. Each card opens that project's feed for the date. Date links preserve the feed filters and skip empty days.
+- Better Auth uses the verified ID subject to look up the connected Discord account in ID Directory. The first lookup scans paginated results and discards other rows. Claimed projects use the Discord ID filter. The editor rechecks the connection on every save. Missing connections are resolved in ID settings. No local Discord OAuth client is required.
+- The season parameters are in [dates.ts](src/lib/dates.ts). Dec 21, 2026 through Jan 11, 2027 are inclusive. The day boundary is 6 am in Indianapolis. Ten distinct days earn the on-site badge. The community goal is 1,000 builder-days.
 
-## Project Structure
+## Configure ID and Vercel
 
-```text
-src/
-├── components/   # UI components (React & Astro)
-│   ├── CommitChart.tsx   # Activity visualization
-│   ├── Leaderboard.tsx   # Ranking system
-│   └── ...
-├── lib/          # Backend logic & utilities
-│   ├── d1.ts     # Database interactions
-│   ├── redis.ts  # Caching layer
-│   └── ...
-├── pages/        # File-based routing
-│   ├── api/      # Server-side API endpoints
-│   └── index.astro
-└── styles/       # Global Tailwind styles
-```
+1. Connect an empty Turso database through the Purdue Hackers Vercel Marketplace to the `commit-overflow-website` project. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for that environment. Run `bun run db:migrate` from a trusted shell with those values explicitly exported and verify the target first. The build makes no schema changes. Use separate preview and production databases. A Vercel preview without a database shows read-only examples. Production requires remote storage.
+2. Set `BETTER_AUTH_URL` to the site origin, generate a unique `BETTER_AUTH_SECRET` and set `ID_CLIENT_ID` and `ID_CLIENT_SECRET`. The ID app needs authorization code with PKCE and `openid profile email`. Its server credentials need `directory:roles directory:discord` on the ID Directory resource. A separate directory client can use `ID_DIRECTORY_CLIENT_ID` and `ID_DIRECTORY_CLIENT_SECRET`.
+3. Register both callbacks with ID. Add an exact callback for any authenticated staging origin as well.
+   - `http://localhost:4321/api/auth/callback/purduehackers`
+   - `https://commit.purduehackers.com/api/auth/callback/purduehackers`
+4. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
 
-## Deployment
-
-This project is configured for deployment on **Vercel** with the Astro Vercel Adapter.
-Pushes to `main` should trigger a production build.
-
-## Links
-
-- [Purdue Hackers](https://purduehackers.com)
-- [Astro Documentation](https://docs.astro.build)
-
-## Redis deployment
-
-Set the server-only `REDIS_URL` in Vercel to
-`rediss://commit:<password>@redis.server.purduehackers.com:6379`. The cache uses
-a lazy native Redis connection with TLS certificate verification and ACL
-authentication. The old `KV_REST_API_*` variables are no longer used.
-
-Redis holds rebuildable Discord data and generated summaries. Starting empty
-causes cache misses, including new summary-generation requests; copy the cache
-with its remaining TTLs if avoiding that work matters. Existing keys and JSON
-values remain compatible. D1 records and authentication are unchanged.
-
-Pattern invalidation uses `SCAN` and deletes only matching keys.
+The public [2025 archive](src/pages/2025.astro) uses the previously published daily counts. The old D1, Discord login and receipt code remains in Git history. This season has no checkpoint, visibility, or wrap-up flow.

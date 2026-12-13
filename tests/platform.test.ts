@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import { createHmac, randomBytes } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { test } from "node:test";
+import { migrate } from "drizzle-orm/libsql/migrator";
+import sharp from "sharp";
+import { database } from "../src/lib/db";
+import { snapshot, ingest, validSignature, forum, guild, publicProgress } from "../src/lib/discord";
+import { dayOf, days, dayStats } from "../src/lib/dates";
+import { isOwner, matchProject } from "../src/lib/identity";
+import { listings, sample, coverUrl } from "../src/lib/public";
+import { saveProject } from "../src/lib/editor";
+import { account, user } from "../src/lib/schema";
+
+await test("6 am in Indianapolis distinguishes late nights from a new day", () => {
+    assert.equal(dayOf(Date.parse("2027-01-01T10:59:59Z")), "2026-12-31");
+    assert.equal(dayOf(Date.parse("2027-01-01T11:00:00Z")), "2027-01-01");
+    assert.equal(days.length, 22);
+    assert.deepEqual(dayStats([days[0], days[0], days[1], days[3]], days[4]), {
+        total: 3,
+        longest: 2,
+        current: 1,
+    });
+});
+await test("the three homepage projects are unique, stable for a date and updated that day", () => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({
+        thread: String(i),
+        posts: [{ day: days[i % 2] }],
+    }));
+    const result = sample(entries, days[0]);
+    assert.equal(new Set(result).size, 3);
+    assert(result.every((p) => p.posts[0].day === days[0]));
+    assert.deepEqual(sample(entries.reverse(), days[0]), result);
+    assert.deepEqual(sample(entries, days[2]), []);
+});
+await test("signed snapshots reject tampering, old timestamps and invalid signatures", () => {
+    const key = randomBytes(32).toString("hex"),
+        now = Date.now(),
+        stamp = String(now);
+    const body = '{"content":"🟩"}';
+    const digest = createHmac("sha256", key)
+        .update(stamp + "." + body)
+        .digest("hex");
+    assert(validSignature(body, stamp, digest, key, now));
+    assert(!validSignature(body + " ", stamp, digest, key, now));
+    assert(!validSignature(body, stamp, digest, key, now + 300001));
+    assert(!validSignature(body, stamp, "0".repeat(64), "short", now));
+    assert(!validSignature(body, stamp, "z".repeat(64), key, now));
+});
+await test("Discord snapshot → ID claim → public edit → resync, unmark and deletion", async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "co-sync-"));
+    process.env.TURSO_DATABASE_URL = "file:" + join(root, "db");
+    const db = database();
+    t.after(() => {
+        db.$client.close();
+        rmSync(root, { recursive: true });
+    });
+    await migrate(db, { migrationsFolder: "./migrations" });
+    const owner = "800000000000000001",
+        thread = "900000000000000001";
+    const created = Date.parse("2026-12-21T16:12:00Z");
+    const post = {
+        message: "900000000000000005",
+        author: owner,
+        content: "It draws!",
+        attachments: [
+            {
+                url: "https://cdn.discordapp.com/attachments/1/2/photo.jpg",
+                type: "image",
+                alt: "pen plotter",
+            },
+        ],
+        posted: created + 1000,
+        replies: 2,
+    };
+    const frame = snapshot.parse({
+        owner,
+        thread,
+        forum,
+        guild,
+        created,
+        observed: created + 2000,
+        title: "Plotter",
+        handle: "Tester",
+        posts: [
+            post,
+            { ...post, message: thread },
+            { ...post, author: "800000000000000002" },
+            { ...post, posted: Date.parse("2026-12-21T10:59:59Z") },
+        ],
+    });
+    assert(!snapshot.safeParse({ ...frame, forum: thread }).success);
+    assert(
+        !snapshot.safeParse({
+            ...frame,
+            posts: [
+                {
+                    ...post,
+                    attachments: [{ ...post.attachments[0], url: "http://localhost/test" }],
+                },
+            ],
+        }).success,
+    );
+    const result = await ingest(frame);
+    assert.deepEqual(result, {
+        state: "ok",
+        handle: "tester",
+        updates: 1,
+        days: 1,
+        accepted: [post.message],
+    });
+    assert.equal((await ingest(frame)).state, "stale");
+    assert.equal((await ingest({ ...frame, thread: "900000000000000003" })).state, "duplicate");
+    assert.deepEqual(await publicProgress(owner), {
+        handle: "tester",
+        days: 1,
+        updates: 1,
+        goal: 10,
+    });
+    const [listing] = await listings();
+    assert.equal(coverUrl(listing), post.attachments[0].url);
+    assert.equal(listing.counts[0], 1);
+    assert(!("discordId" in listing));
+    const now = new Date();
+    for (const id of ["one", "two"]) {
+        await db
+            .insert(user)
+            .values({
+                id,
+                name: id,
+                email: id + "@example.test",
+                emailVerified: true,
+                createdAt: now,
+                updatedAt: now,
+            });
+        await db
+            .insert(account)
+            .values({
+                id,
+                accountId: "subject-" + id,
+                providerId: "purduehackers",
+                userId: id,
+                createdAt: now,
+                updatedAt: now,
+            });
+    }
+    const match = await matchProject("one", async () => owner);
+    assert(match.state === "linked");
+    const form = new FormData();
+    form.set("thread", thread);
+    form.set("title", "Pen plotter");
+    form.set("description", "Postcards!");
+    form.set("url", "javascript:bad");
+    assert(await saveProject(match, form));
+    form.set("url", "https://example.test/");
+    form.set("choice", "upload");
+    form.set("cover", new File(["file"], "bad.png"));
+    assert(await saveProject(match, form));
+    const png = await sharp({
+        create: { width: 48, height: 48, channels: 3, background: "#f12200" },
+    })
+        .png()
+        .toBuffer();
+    form.set("cover", new File([new Uint8Array(png)], "cover.png"));
+    assert.equal(await saveProject(match, form), null);
+    const cover = await db.query.covers.findFirst();
+    assert(cover);
+    const info = await sharp(cover.image).metadata();
+    assert.equal(info.format, "png");
+    assert.equal(info.width, 520);
+    assert.equal(info.height, 274);
+    assert.equal(await isOwner("one", thread), true);
+    assert.equal(await isOwner("two", thread), false);
+    assert.equal((await matchProject("two", async () => owner)).state, "conflict");
+    assert.equal((await matchProject("one", async () => null)).state, "unconnected");
+    assert.equal(
+        (
+            await matchProject("one", async () => {
+                throw new Error("offline");
+            })
+        ).state,
+        "unavailable",
+    );
+    await ingest({
+        ...frame,
+        observed: frame.observed + 1,
+        posts: [{ ...frame.posts[0], content: "Edited" }],
+    });
+    const [edited] = await listings("tester");
+    assert.equal(edited.title, "Pen plotter");
+    assert.equal(edited.posts[0].content, "Edited");
+    assert.equal(edited.posts[0].attachments[0].url, post.attachments[0].url);
+    assert.match(coverUrl(edited)!, /^\/api\/cover\/tester/);
+    form.set("choice", "remove");
+    assert.equal(await saveProject(match, form), null);
+    assert.equal(coverUrl((await listings())[0]), undefined);
+    await ingest({ ...frame, observed: frame.observed + 2, posts: [] });
+    assert.equal((await listings())[0].posts.length, 0);
+    await ingest({ ...frame, observed: frame.observed + 3, deleted: true });
+    assert.deepEqual(await listings(), []);
+    assert.equal(await publicProgress(owner), null);
+    assert.equal(
+        (await ingest({ ...frame, thread: "900000000000000003", observed: frame.observed + 4 }))
+            .state,
+        "ok",
+    );
+    assert.equal((await ingest(frame)).state, "stale");
+});

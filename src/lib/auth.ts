@@ -1,31 +1,41 @@
 import { betterAuth } from "better-auth";
-import { DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET } from "astro:env/server";
-import { d1Adapter } from "./d1-adapter";
+import { genericOAuth } from "better-auth/plugins/generic-oauth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { database, required } from "./db";
+import { user, account, session, verification } from "./schema";
 
-export const auth = betterAuth({
-    database: d1Adapter(),
-    socialProviders: {
-        discord: {
-            clientId: DISCORD_CLIENT_ID,
-            clientSecret: DISCORD_CLIENT_SECRET,
-        },
-    },
-    user: {
-        modelName: "ba_user",
-    },
-    session: {
-        modelName: "ba_session",
-        expiresIn: 60 * 60 * 24 * 7,
-        updateAge: 60 * 60 * 24,
-        cookieCache: {
-            enabled: true,
-            maxAge: 5 * 60,
-        },
-    },
-    account: {
-        modelName: "ba_account",
-    },
-    verification: {
-        modelName: "ba_verification",
-    },
-});
+export const ID = "https://id.purduehackers.com/api/auth";
+export function createAuth(issuer = ID) {
+    return betterAuth({
+        appName: "Commit Overflow",
+        baseURL: required("BETTER_AUTH_URL"),
+        secret: required("BETTER_AUTH_SECRET"),
+        database: drizzleAdapter(database(), {
+            provider: "sqlite",
+            schema: { user, account, session, verification },
+        }),
+        account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
+        onAPIError: { errorURL: new URL("/?authError=1", required("BETTER_AUTH_URL")).href },
+        session: { expiresIn: 7 * 86400, updateAge: 86400 },
+        plugins: [
+            genericOAuth({
+                config: [
+                    {
+                        providerId: "purduehackers",
+                        name: "Purdue Hackers ID",
+                        discoveryUrl: issuer + "/.well-known/openid-configuration",
+                        clientId: required("ID_CLIENT_ID"),
+                        clientSecret: required("ID_CLIENT_SECRET"),
+                        authentication: "basic",
+                        scopes: ["openid", "profile", "email"],
+                        pkce: true,
+                        requireIdTokenVerification: true,
+                        disableProviderLogout: true,
+                    },
+                ],
+            }),
+        ],
+    });
+}
+let instance: ReturnType<typeof createAuth> | undefined;
+export const auth = () => (instance ??= createAuth());

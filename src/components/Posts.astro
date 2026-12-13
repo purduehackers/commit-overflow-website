@@ -1,0 +1,80 @@
+---
+import Avatar from "./Avatar.astro";
+import { dateName, plural, timeName } from "../lib/dates";
+import { discordUrl } from "../lib/discord";
+import { projectHref, type Listing } from "../lib/public";
+import type { Post } from "../lib/schema";
+interface Props {
+    entries: { item: Listing; post: Post }[];
+    filtered?: boolean;
+    community?: boolean;
+}
+const { entries, filtered, community } = Astro.props;
+---
+
+<div class="postList">
+    {entries.map(({ item, post }) => {
+        const day = new Set(item.posts.filter((p) => post.day >= p.day).map((p) => p.day)).size;
+        return (
+            <article class="post" id={"post-" + post.message}>
+                <header class="between">
+                    <div class="inline">
+                        <Avatar handle={item.handle} />
+                        <span>
+                            <a href={projectHref(item.handle)}>@{item.handle}</a> committed to{" "}
+                            <a href={projectHref(item.handle)}>{item.title}</a>
+                        </span>
+                    </div>
+                    <time datetime={new Date(post.posted).toISOString()}>
+                        {!filtered && dateName(post.day) + " · "}
+                        {timeName(post.posted)}
+                    </time>
+                </header>
+                <div class="postBody">
+                    {post.content && (
+                        <p>
+                            {post.content.split(/(https?:\/\/[^\s\x3c\x3e]+)/gi).map((part) =>
+                                /^https?:\/\//i.test(part) ? (
+                                    <a href={part} rel="ugc noreferrer">
+                                        {part}
+                                    </a>
+                                ) : (
+                                    part
+                                ),
+                            )}
+                        </p>
+                    )}
+                    {post.attachments.length > 0 && (
+                        <div class="media">
+                            {post.attachments.map((file) =>
+                                file.type === "video" ? (
+                                    <video
+                                        controls
+                                        preload="metadata"
+                                        src={file.url}
+                                        aria-label={file.alt}
+                                    />
+                                ) : (
+                                    <a href={file.url} rel="noreferrer">
+                                        {file.type === "image" ? (
+                                            <img loading="lazy" alt={file.alt} src={file.url} />
+                                        ) : (
+                                            file.alt
+                                        )}
+                                    </a>
+                                ),
+                            )}
+                        </div>
+                    )}
+                    <div class="links muted">
+                        Day {day}{" "}
+                        {community && <a href={projectHref(item.handle)}>[View project →]</a>}
+                        <a href={discordUrl(item.thread, post.message)}>[Reply in Discord]</a>
+                        {post.replies > 0 &&
+                            plural(post.replies, "reply").replace("replys", "replies")}
+                    </div>
+                </div>
+            </article>
+        );
+    })}
+</div>

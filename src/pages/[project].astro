@@ -1,0 +1,153 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Graph from "../components/Graph.astro";
+import Posts from "../components/Posts.astro";
+import Avatar from "../components/Avatar.astro";
+import Cover from "../components/Cover.astro";
+import Pager from "../components/Pager.astro";
+import { listings, query, limit } from "../lib/public";
+import { days, activeDay, dateName, plural, BADGE, dayOf, today } from "../lib/dates";
+import { discordUrl } from "../lib/discord";
+import { isOwner } from "../lib/identity";
+const handle = Astro.params.project ?? "";
+const [item] = handle.startsWith("@") ? await listings(handle.slice(1).toLowerCase()) : [];
+if (!item) return Astro.rewrite("/404");
+const day = activeDay(Astro.url.searchParams.get("day"));
+const selected = item.posts.filter((post) => !day || day === post.day);
+const max = limit(Astro.url, day ? 500 : 12);
+const owner = Astro.locals.user && (await isOwner(Astro.locals.user.id, item.thread));
+const done = item.stats.total >= BADGE;
+const active = Math.max(
+    days.filter((d) => d <= today()).length,
+    days.indexOf(item.posts[0]?.day) + 1,
+);
+---
+
+<Layout title={item.title + " by @" + item.handle}>
+    <div class="between section">
+        <div class="muted">
+            <a href={day ? "/?day=" + day + "#activity" : "/projects"}>
+                {day ? "[← Back to graph]" : "[← All projects]"}
+            </a>{" "}
+            / {day && dateName(day) + " / "}@{item.handle} / {item.title}
+        </div>
+        <div class="links">
+            <button data-action="copy">
+                {day ? "[Copy link to this day]" : "[Copy project link]"}
+            </button>
+            {owner && <a href="/me?edit=1">[Edit page]</a>}
+        </div>
+    </div>
+    <section class="hero ruled">
+        <div class="introBlock">
+            <div class="inline">
+                <Avatar handle={item.handle} size={48} />
+                <div>
+                    <h1>{item.title}</h1>
+                    <p class="muted">
+                        by <span class="green">@{item.handle}</span>
+                    </p>
+                </div>
+            </div>
+            {item.description && <p class="pre">{item.description}</p>}
+            {!owner && (
+                <dl>
+                    <dt>Building since</dt>
+                    <dd>{dateName(item.posts.at(-1)?.day ?? dayOf(item.created))}</dd>
+                    <dt>Days building</dt>
+                    <dd>
+                        {item.stats.total}
+                        {active > 0 && " of " + active}
+                    </dd>
+                    <dt>Total updates</dt>
+                    <dd>{item.posts.length}</dd>
+                </dl>
+            )}
+            <div class="links">
+                {item.url && (
+                    <a href={item.url} rel="noreferrer ugc">
+                        [Project link →]
+                    </a>
+                )}
+                <a href={discordUrl(item.thread)}>[Open in Discord →]</a>
+            </div>
+        </div>
+        <Cover item={item} />
+    </section>
+    {owner && (
+        <section class="badge ruled">
+            <img
+                src={"/images/" + (done ? "badge" : "progress") + ".svg"}
+                width="96"
+                height="96"
+                alt=""
+            />
+            <div>
+                <div class="between">
+                    <h2>
+                        {item.stats.total} of {BADGE} days
+                    </h2>
+                    <span class="muted">
+                        {plural(item.posts.length, "update")} / {item.stats.current}-day streak
+                    </span>
+                </div>
+                <div class="steps">
+                    {Array.from({ length: BADGE }, (_, i) => (
+                        <i class:list={{ earned: item.stats.total > i }}></i>
+                    ))}
+                </div>
+                <p class="muted">
+                    {done
+                        ? "You earned your badge!"
+                        : plural(BADGE - item.stats.total, "more day") +
+                          " to earn your badge."}{" "}
+                    Days reset at 6 am in Indianapolis.
+                </p>
+            </div>
+        </section>
+    )}
+    <section id="feed">
+        <div class="between feedTitle">
+            <h2>
+                Project feed{" "}
+                <span class="muted">
+                    {" "}
+                    / {day && dateName(day) + " / "}
+                    {plural(selected.length, "update")}
+                </span>
+            </h2>
+            {day ? (
+                <Pager
+                    counts={item.counts}
+                    day={day}
+                    reset={"All " + plural(item.posts.length, "update")}
+                />
+            ) : (
+                <div class="links muted">
+                    Pick a day to filter <a href="/feed">[Community feed →]</a>
+                </div>
+            )}
+        </div>
+        <Graph counts={item.counts} selected={day} />
+        {owner && day && selected.length > 0 && (
+            <p class="muted ownerDay">
+                <span class="green">└→</span> {dateName(day)} counts toward your badge.
+            </p>
+        )}
+        <Posts entries={selected.slice(0, max).map((post) => ({ item, post }))} filtered={!!day} />
+        {!selected.length && (
+            <p class="emptyState">
+                {day ? "No updates on this day." : "No updates yet."}{" "}
+                <a href={discordUrl(item.thread)}>[View thread →]</a>
+            </p>
+        )}
+        {selected.length > max && (
+            <div class="bottom between">
+                <a href={query(Astro.url, { limit: max + 20 }) + "#post-" + selected[max].message}>
+                    [Load more updates ↓]
+                </a>
+                <a href="#">[Back to top ↑]</a>
+            </div>
+        )}
+    </section>
+</Layout>

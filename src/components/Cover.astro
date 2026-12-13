@@ -1,0 +1,19 @@
+---
+import { coverUrl, type Listing } from "../lib/public";
+interface Props {
+    item: Listing;
+    editor?: boolean;
+}
+const { item, editor } = Astro.props;
+const src = coverUrl(item);
+---
+
+<div
+    class:list={["cover", { dither: !item.coverVersion && !!src }]}
+    data-editor={editor || undefined}
+>
+    <img src={src || undefined} alt="" loading={editor ? "eager" : "lazy"} hidden={!src} />
+    <span class="blank" hidden={!!src}>
+        ▓▓ {item.title}
+    </span>
+</div>

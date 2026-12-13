@@ -1,111 +1,173 @@
 ---
-import { SEO } from "astro-seo";
-import { Head } from "astro-capo";
-import Analytics from "@vercel/analytics/astro";
-
+import "../styles/global.css";
+import { previewOnly, sampleData } from "../lib/db";
+import Filter from "../components/Filter.astro";
+import Wordmark from "../components/Wordmark.astro";
+import { days, today } from "../lib/dates";
+import { discordUrl } from "../lib/discord";
 interface Props {
-    title?: string;
-    description?: string;
+    title: string;
+    home?: boolean;
 }
-
-const {
-    title = "Commit Overflow | Purdue Hackers",
-    description = "Track your winter break commits! Purdue Hackers' annual challenge to make progress on projects every day from Dec 22, 2025 to Jan 12, 2026.",
-} = Astro.props;
-
-const canonicalUrl = new URL(Astro.url.pathname, import.meta.env.SITE).toString();
-const ogImageUrl = new URL("/og-image.png", import.meta.env.SITE).toString();
+const { title, home } = Astro.props;
+const logged = Astro.locals.user;
+const routes = [
+    ["/", "Community"],
+    ["/feed", "Feed"],
+    ["/projects", "Projects"],
+    ["/how", "How it works"],
+];
+const active = Astro.url.pathname.startsWith("/@") ? "/projects" : Astro.url.pathname;
+const index = days.indexOf(today());
 ---
 
 <!doctype html>
 <html lang="en">
-    <Head>
-        <meta charset="UTF-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-        <style>
-            .skip-link {
-                position: absolute;
-                top: -40px;
-                left: 0;
-                background: var(--fg);
-                color: var(--bg);
-                padding: 8px 16px;
-                z-index: 10000;
-                text-decoration: none;
-                font-family: var(--font);
-            }
-            .skip-link:focus {
-                top: 0;
-            }
-        </style>
-
-        <SEO
-            title={title}
-            description={description}
-            canonical={canonicalUrl}
-            openGraph={{
-                basic: {
-                    title: title,
-                    type: "website",
-                    image: ogImageUrl,
-                    url: canonicalUrl,
-                },
-                optional: {
-                    siteName: "Commit Overflow",
-                    description: description,
-                    locale: "en_US",
-                },
-                image: {
-                    alt: "Commit Overflow - Purdue Hackers Winter Break Challenge",
-                },
-            }}
-            twitter={{
-                card: "summary_large_image",
-                site: "@PurdueHackers",
-                title: title,
-                description: description,
-                image: ogImageUrl,
-            }}
-            extend={{
-                meta: [
-                    { name: "keywords", content: "Purdue Hackers, Commit Overflow, coding challenge, winter break, daily commits, programming, open source, hackathon" },
-                    { name: "author", content: "Purdue Hackers" },
-                    { name: "generator", content: Astro.generator },
-                    { name: "theme-color", content: "#000000" },
-                    { name: "robots", content: "index, follow" },
-                ],
-            }}
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title} · Commit Overflow</title>
+        <meta name="theme-color" content="#0d0d0d" />
+        <link rel="icon" href="/favicon.png" />
+        <link
+            rel="preload"
+            href="/fonts/FiraCode-Regular.ttf"
+            as="font"
+            type="font/ttf"
+            crossorigin
         />
-
-        <meta name="darkreader-lock" />
-        <script is:inline>
-            (function() {
-                var theme = localStorage.getItem('theme');
-                if (theme === 'light' || theme === 'dark') {
-                    document.documentElement.classList.add(theme);
-                }
-            })();
-        </script>
-        <link rel="icon" type="image/png" href="/favicon.png" />
-        <link rel="manifest" href="/manifest.json" />
-        <link rel="apple-touch-icon" href="/favicon.png" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-        <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-    </Head>
+        <meta
+            name="description"
+            content="Build one project over winter break with Purdue Hackers. Follow the daily updates from the community."
+        />
+    </head>
     <body>
-        <a href="#main-content" class="skip-link">Skip to main content</a>
-        <main id="main-content">
+        <Filter />
+        {home && (
+            <header class="mast">
+                <h1 class="sr">Commit Overflow</h1>
+                <div class="forest">
+                    <img alt="" width="176" height="178" src="/images/winter-left.svg" />
+                    <Wordmark />
+                    <img alt="" width="176" height="178" src="/images/winter-right.svg" />
+                </div>
+                <p class="muted">
+                    Purdue Hackers <span>/</span> Dec 21 – Jan 11 <span>/</span> Winter 2026–27{" "}
+                    <span>/</span>{" "}
+                    {index >= 0
+                        ? "Day " + (index + 1) + " of " + days.length
+                        : today() < days[0]
+                          ? "Starts Dec 21"
+                          : "Season complete"}
+                </p>
+            </header>
+        )}
+        <nav class="between">
+            <div class="links">
+                {!home && (
+                    <>
+                        <a href="/" class="white">
+                            ▦ Commit Overflow
+                        </a>
+                        <span class="slash">/</span>
+                    </>
+                )}
+                {routes.map(([path, label]) => (
+                    <a aria-current={active === path ? "page" : undefined} href={path}>
+                        [{label}]
+                    </a>
+                ))}
+            </div>
+            {logged ? (
+                <div class="links">
+                    <a href="/me">[My project]</a>
+                    <button data-action="out">[Sign out]</button>
+                </div>
+            ) : (
+                <button data-action="in" class="solid">
+                    [ Sign in with ID ]
+                </button>
+            )}
+        </nav>
+        <p class="error" id="alert" role="alert" hidden></p>
+        {Astro.url.searchParams.has("authError") && (
+            <p class="error">ID could not sign you in. Please try again.</p>
+        )}
+        {sampleData && (
+            <p class="demo muted" data-readonly={previewOnly ? "yes" : "no"}>
+                {previewOnly
+                    ? "Read-only preview · Sample projects · Sign-in is unavailable on this domain."
+                    : "Local demo · Sample projects and activity"}
+            </p>
+        )}
+        <main>
             <slot />
         </main>
-        <Analytics />
+        <footer class="between">
+            <p>
+                Made with &lt;3 by <a href="https://purduehackers.com">Purdue Hackers</a>
+            </p>
+            <div class="links">
+                <a href={discordUrl()}>[Discord]</a>
+                <a href="/2025">[2025 archive]</a>
+                <a href="/how">[How it works]</a>
+            </div>
+        </footer>
+        <script>
+            document.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach(
+                (b) =>
+                    (b.onclick = async () => {
+                        if (
+                            b.dataset.action === "in" &&
+                            document.querySelector("[data-readonly=yes]")
+                        ) {
+                            const warning = document.getElementById("alert")!;
+                            warning.hidden = false;
+                            warning.textContent =
+                                "Sign in with ID on localhost or commit.purduehackers.com. This preview uses sample projects.";
+                            warning.scrollIntoView({ block: "center" });
+                            return;
+                        }
+                        b.disabled = true;
+                        try {
+                            if (b.dataset.action === "copy") {
+                                await navigator.clipboard.writeText(location.href);
+                                b.textContent = "[Copied!]";
+                                return;
+                            }
+                            const login = b.dataset.action === "in";
+                            const response = await fetch(
+                                "/api/auth/" + (login ? "sign-in/social" : "sign-out"),
+                                {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify(
+                                        login
+                                            ? {
+                                                  provider: "purduehackers",
+                                                  callbackURL: "/me",
+                                                  errorCallbackURL: "/?authError=1",
+                                              }
+                                            : {},
+                                    ),
+                                },
+                            );
+                            if (!response.ok) throw new Error();
+                            const result = await response.json();
+                            if (login && !result.url) throw new Error();
+                            location.assign(login ? result.url : "/");
+                        } catch {
+                            const box = document.getElementById("alert")!;
+                            box.hidden = false;
+                            box.textContent =
+                                b.dataset.action === "copy"
+                                    ? "Copy the link from your browser address bar."
+                                    : "Could not reach ID. Please try again.";
+                        } finally {
+                            b.disabled = false;
+                        }
+                    }),
+            );
+        </script>
     </body>
 </html>
-
-<style is:global>
-    @import "../styles/global.css";
-</style>
