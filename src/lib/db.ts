@@ -24,6 +24,3 @@ function connect() {
 let connection: ReturnType<typeof connect> | undefined;
 export const database = () => (connection ??= connect());
 export type Database = ReturnType<typeof database>;
-
-export const previewOnly = process.env.VERCEL_ENV === "preview" && !process.env.TURSO_DATABASE_URL;
-export const sampleData = previewOnly || process.env.TURSO_DATABASE_URL === "file:./.local/demo.db";

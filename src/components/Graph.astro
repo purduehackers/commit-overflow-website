@@ -22,7 +22,7 @@ const now = today();
             ))}
         </div>
     )}
-    <div class="columns">
+    <div class="columns" style={{ "--day-count": dates.length }}>
         {dates.map((day, i) => {
             const n = counts[i],
                 future = day > now && !n;

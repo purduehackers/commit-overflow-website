@@ -1,13 +1,24 @@
-import { previewOnly } from "./lib/db";
 import { defineMiddleware } from "astro:middleware";
 import { auth } from "./lib/auth";
 export const onRequest = defineMiddleware(async (ctx, next) => {
     const path = ctx.url.pathname;
     ctx.locals.user = null;
-    if (previewOnly && (path.startsWith("/api/") || !["GET", "HEAD"].includes(ctx.request.method)))
-        return new Response("Read-only preview", { status: 503 });
+    // Vercel also gives each build a unique host. Start OAuth on the registered
+    // branch alias so the callback receives the state cookie set at sign-in.
     if (
-        !previewOnly &&
+        process.env.VERCEL_ENV === "preview" &&
+        process.env.BETTER_AUTH_URL &&
+        ctx.request.method === "GET" &&
+        !path.startsWith("/api/")
+    ) {
+        const target = new URL(process.env.BETTER_AUTH_URL);
+        if (ctx.url.origin !== target.origin) {
+            target.pathname = path;
+            target.search = ctx.url.search;
+            return ctx.redirect(target.href, 307);
+        }
+    }
+    if (
         !path.startsWith("/api/") &&
         ctx.request.headers.get("cookie")?.includes("better-auth.session_token")
     ) {

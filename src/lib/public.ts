@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { eq, and, desc } from "drizzle-orm";
-import { database, previewOnly } from "./db";
+import { database } from "./db";
 import { projects, updates, type Project, type Post } from "./schema";
 import { SEASON, days, dayStats } from "./dates";
 export type Listing = Pick<
@@ -14,10 +14,6 @@ export type Listing = Pick<
     firstImage?: string;
 };
 async function loadProjects(handle?: string) {
-    if (previewOnly) {
-        const { demoData } = await import("./demo");
-        return demoData().filter(({ project }) => !handle || project.handle === handle);
-    }
     const db = database();
     const visible = and(
         eq(projects.season, SEASON),

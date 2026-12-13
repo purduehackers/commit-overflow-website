@@ -12,9 +12,7 @@
         "astro": "astro",
         "test": "tsx --test tests/*.test.ts",
         "db:generate": "drizzle-kit generate",
-        "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts",
-        "db:demo": "node --env-file-if-exists=.env.local --import tsx scripts/demo.ts",
-        "demo": "TURSO_DATABASE_URL=file:./.local/demo.db bun run db:migrate && TURSO_DATABASE_URL=file:./.local/demo.db bun run db:demo && TURSO_DATABASE_URL=file:./.local/demo.db bun run dev"
+        "db:migrate": "node --env-file-if-exists=.env.local --import tsx scripts/migrate.ts"
     },
     "dependencies": {
         "@astrojs/vercel": "^9.0.4",

@@ -4,10 +4,16 @@ export const END = "2027-01-11";
 export const GOAL = 1000;
 export const BADGE = 10;
 export const ZONE = "America/Indiana/Indianapolis";
-export const days = Array.from(
-    { length: (Date.parse(END) - Date.parse(START)) / 86400000 + 1 },
-    (_, i) => new Date(Date.parse(START) + 86400000 * i).toISOString().slice(0, 10),
-);
+// Only the isolated rehearsal database can count updates before opening day.
+export const previewOwner =
+    process.env.VERCEL_ENV === "preview" ? process.env.COMMIT_OVERFLOW_PREVIEW_OWNER : undefined;
+export function activityDays(preview = false) {
+    const first = preview ? "2026-12-12" : START;
+    return Array.from({ length: (Date.parse(END) - Date.parse(first)) / 86400000 + 1 }, (_, i) =>
+        new Date(Date.parse(first) + 86400000 * i).toISOString().slice(0, 10),
+    );
+}
+export const days = activityDays(Boolean(previewOwner));
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: ZONE,
     year: "numeric",

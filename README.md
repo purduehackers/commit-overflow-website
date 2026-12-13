@@ -4,15 +4,16 @@ The winter project site for Purdue Hackers. One Discord forum thread becomes one
 
 ## Try it locally
 
-Use Node 24 and Bun. The demo loads five sample projects into a separate local libSQL file. It cannot seed a remote database.
+Use Node 24 and Bun. New databases start empty. Configure ID and your signing key in the ignored local file before signing in or accepting updates.
 
 ```sh
 bun install --frozen-lockfile
 cp .env.example .env.local
-bun run demo
+bun run db:migrate
+bun dev
 ```
 
-Open [the community graph](http://localhost:4321), [a project on Dec 28](http://localhost:4321/@rio?day=2026-12-28), [the feed](http://localhost:4321/feed) or [the gallery](http://localhost:4321/projects). Fictional owners have no ID accounts. To try real claims, configure ID and a test bridge, then use `bun run db:migrate` and `bun dev` with your own local file.
+Open [the community graph](http://localhost:4321), [your project](http://localhost:4321/me), [the feed](http://localhost:4321/feed) or [the gallery](http://localhost:4321/projects).
 
 ```sh
 bun run lint
@@ -33,11 +34,12 @@ Tests use temporary databases, a local OpenID provider and fixtures. They make n
 
 ## Configure ID and Vercel
 
-1. Connect an empty Turso database through the Purdue Hackers Vercel Marketplace to the `commit-overflow-website` project. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for that environment. Run `bun run db:migrate` from a trusted shell with those values explicitly exported and verify the target first. The build makes no schema changes. Use separate preview and production databases. A Vercel preview without a database shows read-only examples. Production requires remote storage.
+1. Connect an empty Turso database through the Purdue Hackers Vercel Marketplace to the `commit-overflow-website` project. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` for that environment. Run `bun run db:migrate` from a trusted shell with those values explicitly exported and verify the target first. The build makes no schema changes. Use separate preview and production databases. Both environments require remote storage.
 2. Set `BETTER_AUTH_URL` to the site origin, generate a unique `BETTER_AUTH_SECRET` and set `ID_CLIENT_ID` and `ID_CLIENT_SECRET`. The ID app needs authorization code with PKCE and `openid profile email`. Its server credentials need `directory:roles directory:discord` on the ID Directory resource. A separate directory client can use `ID_DIRECTORY_CLIENT_ID` and `ID_DIRECTORY_CLIENT_SECRET`.
 3. Register both callbacks with ID. Add an exact callback for any authenticated staging origin as well.
    - `http://localhost:4321/api/auth/callback/purduehackers`
    - `https://commit.purduehackers.com/api/auth/callback/purduehackers`
-4. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
+4. For a rehearsal, set `BETTER_AUTH_URL` to the stable Vercel branch URL, register its callback, and set `COMMIT_OVERFLOW_PREVIEW_OWNER` to the tester’s Discord ID on that branch only. This accepts early updates from that owner in preview. The pinned forum announcement is excluded everywhere.
+5. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
 
 The public [2025 archive](src/pages/2025.astro) uses the previously published daily counts. The old D1, Discord login and receipt code remains in Git history. This season has no checkpoint, visibility, or wrap-up flow.

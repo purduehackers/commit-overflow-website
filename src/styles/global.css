@@ -258,7 +258,7 @@ footer {
 .columns {
     flex: 1;
     display: grid;
-    grid-template-columns: repeat(22, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--day-count), minmax(0, 1fr));
     gap: var(--space);
 }
 .column {
@@ -698,9 +698,4 @@ textarea {
     .graph {
         --space: 2px;
     }
-}
-
-.demo {
-    border-bottom: 1px dashed var(--line);
-    padding: 10px 0;
 }

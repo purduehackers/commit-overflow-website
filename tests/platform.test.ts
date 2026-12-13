@@ -7,12 +7,27 @@ import { test } from "node:test";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import sharp from "sharp";
 import { database } from "../src/lib/db";
-import { snapshot, ingest, validSignature, forum, guild, publicProgress } from "../src/lib/discord";
-import { dayOf, days, dayStats } from "../src/lib/dates";
+import {
+    snapshot,
+    ingest,
+    validSignature,
+    forum,
+    guild,
+    publicProgress,
+    announcementThread,
+} from "../src/lib/discord";
+import { dayOf, days, dayStats, activityDays } from "../src/lib/dates";
 import { isOwner, matchProject } from "../src/lib/identity";
 import { listings, sample, coverUrl } from "../src/lib/public";
 import { saveProject } from "../src/lib/editor";
 import { account, user } from "../src/lib/schema";
+
+await test("only a rehearsal calendar includes pre-launch progress", () => {
+    const preview = activityDays(true);
+    assert(preview.includes("2026-12-13"));
+    assert(!activityDays().includes("2026-12-13"));
+    assert.deepEqual(preview.slice(-22), activityDays());
+});
 
 await test("6 am in Indianapolis distinguishes late nights from a new day", () => {
     assert.equal(dayOf(Date.parse("2027-01-01T10:59:59Z")), "2026-12-31");
@@ -103,6 +118,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
             ],
         }).success,
     );
+    assert(!snapshot.safeParse({ ...frame, thread: announcementThread }).success);
     const result = await ingest(frame);
     assert.deepEqual(result, {
         state: "ok",
@@ -125,26 +141,22 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     assert(!("discordId" in listing));
     const now = new Date();
     for (const id of ["one", "two"]) {
-        await db
-            .insert(user)
-            .values({
-                id,
-                name: id,
-                email: id + "@example.test",
-                emailVerified: true,
-                createdAt: now,
-                updatedAt: now,
-            });
-        await db
-            .insert(account)
-            .values({
-                id,
-                accountId: "subject-" + id,
-                providerId: "purduehackers",
-                userId: id,
-                createdAt: now,
-                updatedAt: now,
-            });
+        await db.insert(user).values({
+            id,
+            name: id,
+            email: id + "@example.test",
+            emailVerified: true,
+            createdAt: now,
+            updatedAt: now,
+        });
+        await db.insert(account).values({
+            id,
+            accountId: "subject-" + id,
+            providerId: "purduehackers",
+            userId: id,
+            createdAt: now,
+            updatedAt: now,
+        });
     }
     const match = await matchProject("one", async () => owner);
     assert(match.state === "linked");

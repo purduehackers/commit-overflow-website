@@ -1,9 +1,8 @@
 ---
 import "../styles/global.css";
-import { previewOnly, sampleData } from "../lib/db";
 import Filter from "../components/Filter.astro";
 import Wordmark from "../components/Wordmark.astro";
-import { days, today } from "../lib/dates";
+import { days, today, START } from "../lib/dates";
 import { discordUrl } from "../lib/discord";
 interface Props {
     title: string;
@@ -18,7 +17,8 @@ const routes = [
     ["/how", "How it works"],
 ];
 const active = Astro.url.pathname.startsWith("/@") ? "/projects" : Astro.url.pathname;
-const index = days.indexOf(today());
+const seasonDays = days.filter((day) => day >= START);
+const index = seasonDays.indexOf(today());
 ---
 
 <!doctype html>
@@ -55,8 +55,8 @@ const index = days.indexOf(today());
                     Purdue Hackers <span>/</span> Dec 21 – Jan 11 <span>/</span> Winter 2026–27{" "}
                     <span>/</span>{" "}
                     {index >= 0
-                        ? "Day " + (index + 1) + " of " + days.length
-                        : today() < days[0]
+                        ? "Day " + (index + 1) + " of " + seasonDays.length
+                        : today() < START
                           ? "Starts Dec 21"
                           : "Season complete"}
                 </p>
@@ -93,13 +93,6 @@ const index = days.indexOf(today());
         {Astro.url.searchParams.has("authError") && (
             <p class="error">ID could not sign you in. Please try again.</p>
         )}
-        {sampleData && (
-            <p class="demo muted" data-readonly={previewOnly ? "yes" : "no"}>
-                {previewOnly
-                    ? "Read-only preview · Sample projects · Sign-in is unavailable on this domain."
-                    : "Local demo · Sample projects and activity"}
-            </p>
-        )}
         <main>
             <slot />
         </main>
@@ -117,17 +110,6 @@ const index = days.indexOf(today());
             document.querySelectorAll<HTMLButtonElement>("button[data-action]").forEach(
                 (b) =>
                     (b.onclick = async () => {
-                        if (
-                            b.dataset.action === "in" &&
-                            document.querySelector("[data-readonly=yes]")
-                        ) {
-                            const warning = document.getElementById("alert")!;
-                            warning.hidden = false;
-                            warning.textContent =
-                                "Sign in with ID on localhost or commit.purduehackers.com. This preview uses sample projects.";
-                            warning.scrollIntoView({ block: "center" });
-                            return;
-                        }
                         b.disabled = true;
                         try {
                             if (b.dataset.action === "copy") {

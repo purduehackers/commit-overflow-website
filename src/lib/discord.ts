@@ -3,7 +3,7 @@ import { eq, and, count, countDistinct } from "drizzle-orm";
 import { z } from "zod";
 import { database } from "./db";
 import { projects, updates, covers } from "./schema";
-import { SEASON, dayOf, days, BADGE } from "./dates";
+import { SEASON, dayOf, days, BADGE, previewOwner } from "./dates";
 export const guild = "772576325897945119";
 export const forum = process.env.DISCORD_FORUM_ID || "1581759908079214844";
 export const discordUrl = (thread = forum, message?: string) =>
@@ -39,11 +39,13 @@ const attachment = z.object({
     alt: z.string().max(1024),
     type: z.enum(["image", "video", "file"]),
 });
+// The pinned announcement is a forum thread, but never a project.
+export const announcementThread = "1581764114433450064";
 export const snapshot = z.object({
     guild: z.literal(guild),
     forum: z.literal(forum),
-    thread: snow,
-    owner: snow,
+    thread: snow.refine((id) => id !== announcementThread),
+    owner: snow.refine((id) => !previewOwner || id === previewOwner),
     observed: z.number().int().positive(),
     handle: z.string().min(1).max(64),
     title: z.string().min(1).max(100),
@@ -130,18 +132,16 @@ export async function ingest(data: Snapshot) {
                     })
                     .where(eq(projects.thread, data.thread));
             } else {
-                await tx
-                    .insert(projects)
-                    .values({
-                        season: "retired:" + data.thread,
-                        retired: true,
-                        synced: data.observed,
-                        created: data.created,
-                        discordId: data.owner,
-                        thread: data.thread,
-                        handle: "removed",
-                        title: "Removed",
-                    });
+                await tx.insert(projects).values({
+                    season: "retired:" + data.thread,
+                    retired: true,
+                    synced: data.observed,
+                    created: data.created,
+                    discordId: data.owner,
+                    thread: data.thread,
+                    handle: "removed",
+                    title: "Removed",
+                });
             }
             return { state: "ok", handle: "removed", days: 0, updates: 0, accepted: [] };
         }
@@ -156,16 +156,14 @@ export async function ingest(data: Snapshot) {
                 where: and(eq(projects.season, SEASON), eq(projects.handle, requested)),
             });
             handle = used ? requested + "-" + data.thread.slice(-8) : requested;
-            await tx
-                .insert(projects)
-                .values({
-                    season: SEASON,
-                    handle,
-                    thread: data.thread,
-                    discordId: data.owner,
-                    title: data.title,
-                    created: data.created,
-                });
+            await tx.insert(projects).values({
+                season: SEASON,
+                handle,
+                thread: data.thread,
+                discordId: data.owner,
+                title: data.title,
+                created: data.created,
+            });
         }
         await tx
             .update(projects)

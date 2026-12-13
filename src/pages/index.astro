@@ -2,7 +2,7 @@
 import Layout from "../layouts/Layout.astro";
 import Cards from "../components/Cards.astro";
 import Graph from "../components/Graph.astro";
-import { GOAL, days, today, activeDay, dateName, plural } from "../lib/dates";
+import { GOAL, days, START, today, activeDay, dateName, plural } from "../lib/dates";
 import { discordUrl } from "../lib/discord";
 import { listings, sample, query } from "../lib/public";
 const all = await listings();
@@ -91,8 +91,8 @@ const previews = sample(all, chosen);
             <Cards items={previews} day={chosen} />
         ) : (
             <p class="emptyState">
-                {today() < days[0]
-                    ? "The graph starts on Dec 21. Set up your thread now to join in."
+                {today() < START
+                    ? "No updates yet. Start a thread, then mark a progress post with 🟩."
                     : "No updates for this day yet."}{" "}
                 <a href="/projects">[Browse projects →]</a>
             </p>

@@ -1,6 +1,5 @@
 ---
 import { discordUrl } from "../lib/discord";
-import Avatar from "./Avatar.astro";
 ---
 
 <section class="split section ruled">
@@ -9,15 +8,15 @@ import Avatar from "./Avatar.astro";
         {[
             [
                 "Choose one project.",
-                "Start a thread in the Commit Overflow forum. Name it after your project and tell us what you want to make.",
+                "Start a thread in the Commit Overflow forum. Its title becomes your public project name.",
             ],
             [
                 "Post progress in your thread.",
                 "Show us what changed with a link, a photo or a video. Build on 10 different days to earn your badge. Days start at 6 am in Indianapolis.",
             ],
             [
-                "React with 🟩.",
-                "Wack Hacker adds the marked update to your public project and the community feed. Look for ✅. Unmark the post to remove it from the site.",
+                "React to your update with 🟩.",
+                "Wack Hacker adds the marked update to your public project and the community feed. Remove the reaction to take the post off the site.",
             ],
         ].map(([label, detail], i) => (
             <div class="step">
@@ -30,26 +29,18 @@ import Avatar from "./Avatar.astro";
         ))}
     </div>
     <div class="stack">
-        <div class="between">
-            <h2>Pen plotter</h2>
-            <span class="muted">example thread</span>
-        </div>
-        <div class="post">
-            <div class="inline">
-                <Avatar handle="pip" />
-                <span class="green">@pip</span>
-            </div>
-            <p>all four corners finally meet! i think it’s ready for a postcard.</p>
-            <img
-                src="/images/plotter.jpg"
-                width="364"
-                alt="A pen mounted on a repurposed 3D printer"
-            />
-            <div class="inline">
-                <span class="square"></span> 1 <span class="green">✅ 1</span>
-                <span class="muted">└→ synced to the feed</span>
-            </div>
-        </div>
+        <h2>Claim your project</h2>
+        <p>
+            Sign in with Purdue Hackers ID. We’ll find the thread you started using the Discord
+            account connected to your ID.
+        </p>
+        <p class="muted">
+            Add a description, link and cover image. Your cover gets a green dither effect. Photos
+            in the feed keep their original colors.
+        </p>
+        <p>
+            Once you’ve started your thread, come back here and open <a href="/me">[My project]</a>.
+        </p>
     </div>
 </section>
 <div class="between section ruled">
