@@ -46,7 +46,7 @@ The footer and old archive URL lead to the [2025 recap](https://blog.purduehacke
 
 ## PFP generator and countdown
 
-The community site and teaser share `/login`, `/pfp-generator`, Better Auth and the same ID callback. The generator looks up the signed-in member's Discord connection each time, even before they have a project. It applies the project cover palette with a coarser crosshatched dither to a 512×512 still and serves it inline with private, no-store headers. It never changes the Discord account or stores the result.
+The community site and teaser share `/login`, `/pfp-generator`, Better Auth and the same ID callback. The generator looks up the signed-in member's Discord connection each time, even before they have a project. It applies the project cover palette to a 512×512 still as a knitted sweater: Atkinson dithering picks one color per 16×14 px stitch and each stitch is drawn as a V. It serves the result inline with private, no-store headers. It never changes the Discord account or stores the result.
 
 Run `bun dev:teaser` or `bun run build:teaser` for the countdown. Set `COMMIT_OVERFLOW_TEASER=1` at build time for a teaser deployment. This selects the small route list in `astro.config.ts` and excludes the community pages, project editor and sync endpoint. Omit that flag for the full event build. Both builds use the same production ID and Turso settings, so sessions carry over at launch.
 
