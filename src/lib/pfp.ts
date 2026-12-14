@@ -3,7 +3,7 @@ import { z } from "zod";
 import { discordAvatarUrl } from "./avatar";
 import { makePfp } from "./cover";
 import { required } from "./db";
-import { linkedDiscord } from "./identity";
+import { linkedDiscord } from "./directory";
 
 const result = z.object({
     avatar: z

@@ -1,30 +1,16 @@
 import { defineConfig } from "astro/config";
 import vercel from "@astrojs/vercel";
+import { teaserRoutes } from "./teaser/routes";
 
-// Build only the countdown, ID and PFP routes for the pre-launch site.
-const teaser = process.env.COMMIT_OVERFLOW_TEASER === "1";
+// A production deploy from a feature checkout should still serve the countdown.
+// The launch merge onto main will bring these community routes with it.
+const teaser =
+    process.env.COMMIT_OVERFLOW_TEASER === "1" ||
+    (process.env.VERCEL_ENV === "production" && process.env.VERCEL_GIT_COMMIT_REF !== "main");
 
 export default defineConfig({
     srcDir: teaser ? "./teaser" : "./src",
-    integrations: teaser
-        ? [
-              {
-                  name: "commit-overflow-teaser",
-                  hooks: {
-                      "astro:config:setup": ({ injectRoute }) => {
-                          for (const [pattern, entrypoint] of [
-                              ["/login", "./src/pages/login.astro"],
-                              ["/feed/[...path]", "./teaser/legacy.ts"],
-                              ["/receipt/[...path]", "./teaser/legacy.ts"],
-                              ["/pfp-generator", "./src/pages/pfp-generator.astro"],
-                              ["/api/auth/[...all]", "./src/pages/api/auth/[...all].ts"],
-                          ])
-                              injectRoute({ pattern, entrypoint });
-                      },
-                  },
-              },
-          ]
-        : [],
+    integrations: teaser ? [teaserRoutes] : [],
     site: "https://commit.purduehackers.com",
     output: "server",
     adapter: vercel(),

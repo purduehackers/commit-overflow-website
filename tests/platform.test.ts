@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import sharp from "sharp";
 import { database } from "../src/lib/db";
+import { linkedDiscord } from "../src/lib/directory";
 import {
     snapshot,
     ingest,
@@ -21,7 +22,6 @@ import {
     changedProfile,
     directoryProfile,
     claimedProject,
-    linkedDiscord,
     matchProject,
 } from "../src/lib/identity";
 import { listings, sample, coverUrl, previousProjectHref } from "../src/lib/public";
