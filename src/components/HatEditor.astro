@@ -1,0 +1,242 @@
+---
+import type { Hat } from "../lib/hat";
+
+interface Props {
+    src: string;
+    hat: Hat;
+}
+const { src, hat } = Astro.props;
+---
+
+<div id="pfp-editor" data-x={hat.x} data-y={hat.y}>
+    <img
+        id="original"
+        class="portrait"
+        src={src}
+        width="512"
+        height="512"
+        alt="Your Discord avatar dithered in Commit Overflow green"
+    />
+    <canvas
+        class="portrait"
+        width="128"
+        height="128"
+        hidden
+        tabindex="0"
+        aria-label="Your avatar with a Santa hat. Drag or use the arrow keys to move the hat."
+    ></canvas>
+    <div id="adjust" hidden>
+        <p>Drag the hat to move it.</p>
+        <label>
+            Size <input id="hat-size" type="range" min="24" max="136" value={hat.size} />
+        </label>
+        <label>
+            Tilt <input id="hat-tilt" type="range" min="-90" max="90" value="0" />
+        </label>
+    </div>
+    <div class="tools">
+        <button type="button" id="toggle-hat" hidden>
+            <img src="/santa-hat.svg" alt="" width="28" height="18" />
+            <span>Add Santa hat</span>
+        </button>
+        <button type="button" id="reset-hat" hidden>
+            Reset
+        </button>
+    </div>
+    <a class="join" download="commit-overflow.png" href={src}>
+        [ Download PNG ↓ ]
+    </a>
+</div>
+
+<script>
+    function enableHat(editor: HTMLElement) {
+        const original = editor.querySelector<HTMLImageElement>("#original")!;
+        const canvas = editor.querySelector("canvas")!;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+
+        const toggle = editor.querySelector<HTMLButtonElement>("#toggle-hat")!;
+        const sticker = toggle.querySelector("img")!;
+        const reset = editor.querySelector<HTMLButtonElement>("#reset-hat")!;
+        const adjust = editor.querySelector<HTMLElement>("#adjust")!;
+        const size = adjust.querySelector<HTMLInputElement>("#hat-size")!;
+        const tilt = adjust.querySelector<HTMLInputElement>("#hat-tilt")!;
+        const download = editor.querySelector("a")!;
+        const initial = { x: Number(editor.dataset.x), y: Number(editor.dataset.y) };
+        let position = initial;
+
+        // Draw at Amber's native dither resolution, including when the hat is tilted.
+        // The round crop is just CSS. Discord gets the full square PNG.
+        const output = document.createElement("canvas");
+        output.width = output.height = 512;
+        const png = output.getContext("2d");
+        if (!png) return;
+        ctx.imageSmoothingEnabled = false;
+        png.imageSmoothingEnabled = false;
+        const draw = () => {
+            const width = size.valueAsNumber;
+            const height = Math.round((width * sticker.naturalHeight) / sticker.naturalWidth);
+            ctx.drawImage(original, 0, 0, canvas.width, canvas.height);
+            ctx.save();
+            ctx.translate(position.x, position.y);
+            ctx.rotate((tilt.valueAsNumber * Math.PI) / 180);
+            ctx.drawImage(sticker, -Math.round(width / 2), -Math.round(height / 2), width, height);
+            ctx.restore();
+        };
+        const save = () => {
+            png.drawImage(canvas, 0, 0, output.width, output.height);
+            download.href = output.toDataURL("image/png");
+        };
+
+        function move(x: number, y: number) {
+            // Leave a grab point in the circle, even after a drag past the edge.
+            const radius = canvas.width / 2;
+            const scale = Math.max(1, Math.hypot(x - radius, y - radius) / (radius - 4));
+            position = {
+                x: Math.round(radius + (x - radius) / scale),
+                y: Math.round(radius + (y - radius) / scale),
+            };
+            draw();
+        }
+        let drag: { id: number; left: number; top: number; scale: number } | undefined;
+        canvas.onpointerdown = (e) => {
+            if (drag || e.button !== 0) return;
+            const scale = canvas.width / canvas.getBoundingClientRect().width;
+            drag = {
+                id: e.pointerId,
+                left: e.clientX - position.x / scale,
+                top: e.clientY - position.y / scale,
+                scale,
+            };
+            canvas.setPointerCapture(e.pointerId);
+            canvas.focus({ preventScroll: true });
+        };
+        canvas.onpointermove = (e) => {
+            if (drag?.id === e.pointerId)
+                move((e.clientX - drag.left) * drag.scale, (e.clientY - drag.top) * drag.scale);
+        };
+        canvas.onlostpointercapture = (e) => {
+            if (drag?.id !== e.pointerId) return;
+            drag = undefined;
+            save();
+        };
+        canvas.onkeydown = (e) => {
+            const step = e.shiftKey ? 5 : 1;
+            const dx = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+            const dy = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+            if (!dx && !dy) return;
+            e.preventDefault();
+            move(position.x + dx * step, position.y + dy * step);
+            save();
+        };
+        for (const input of [size, tilt]) {
+            input.oninput = draw;
+            input.onchange = save;
+        }
+        reset.onclick = () => {
+            position = initial;
+            size.value = size.defaultValue;
+            tilt.value = tilt.defaultValue;
+            draw();
+            save();
+        };
+        toggle.onclick = () => {
+            const enabled = canvas.hidden;
+            original.hidden = enabled;
+            canvas.hidden = adjust.hidden = reset.hidden = !enabled;
+            toggle.querySelector("span")!.textContent = enabled ? "Remove hat" : "Add Santa hat";
+            if (enabled) {
+                draw();
+                save();
+                canvas.focus({ preventScroll: true });
+            } else {
+                download.href = original.src;
+            }
+        };
+        download.onclick = () => {
+            if (!canvas.hidden) save();
+        };
+        // If either image can't decode, the original download still works.
+        Promise.all([sticker.decode(), original.decode()])
+            .then(() => {
+                toggle.hidden = false;
+            })
+            .catch(() => {});
+    }
+
+    const editor = document.getElementById("pfp-editor");
+    if (editor) enableHat(editor);
+</script>
+
+<style>
+    [hidden] {
+        display: none !important;
+    }
+    canvas {
+        cursor: grab;
+        touch-action: none;
+        user-select: none;
+    }
+    canvas:active {
+        cursor: grabbing;
+    }
+    canvas:focus-visible {
+        outline: 2px solid var(--snow);
+    }
+    .tools,
+    button,
+    label {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+    }
+    .tools {
+        gap: 22px;
+    }
+    button {
+        min-height: 36px;
+        color: var(--pine);
+    }
+    button:hover {
+        color: var(--snow);
+        text-decoration: underline;
+        text-underline-offset: 4px;
+    }
+    #adjust {
+        max-width: 240px;
+        margin: 0 auto 4px;
+    }
+    p {
+        color: var(--muted);
+        margin-bottom: 6px;
+    }
+    label {
+        gap: 16px;
+    }
+    input {
+        flex: 1;
+        margin: 0;
+        min-width: 0;
+        height: 32px;
+        background: linear-gradient(var(--muted), var(--muted)) center / 100% 2px no-repeat;
+        appearance: none;
+        cursor: pointer;
+    }
+    input::-webkit-slider-thumb {
+        appearance: none;
+        background: var(--pine);
+        width: 14px;
+        height: 14px;
+    }
+    input::-moz-range-thumb {
+        border: 0;
+        border-radius: 0;
+        background: var(--pine);
+        width: 14px;
+        height: 14px;
+    }
+    .join {
+        margin-top: 10px;
+    }
+</style>
