@@ -36,7 +36,7 @@ await test("avatars retain the previous season's exact 4×4 nearest-neighbor pix
     assert.deepEqual(Buffer.from(output), legacy);
 });
 
-await test("the PFP uses a static Discord frame and knits it in the palette with Atkinson", async () => {
+await test("the PFP uses a static Discord frame and Atkinson-dithers it in 4×4 blocks", async () => {
     const id = "800000000000000001",
         hash = "a_" + "b".repeat(32);
     assert.equal(
@@ -60,32 +60,21 @@ await test("the PFP uses a static Discord frame and knits it in the palette with
     assert.equal((await sharp(pfp).metadata()).format, "png");
     const palette = [0x0d0d0d, 0x205c34, 0x46bd66, 0xa4ffbb];
     const color = (x: number, y: number) => data.readUIntBE((y * 512 + x) * 3, 3);
-    for (let y = 0; y < 512; y++)
-        for (let x = 0; x < 512; x++) assert.ok(palette.includes(color(x, y)));
-    // A solid panel is one color of stitch, so the knit V repeats exactly:
-    // seams one step darker, highlights one step lighter, clamped to the palette.
-    const stitch = [
-        "#+#..#+#",
-        "##+#.#+#",
-        ".##+#+#.",
-        ".###.##.",
-        "..##.#..",
-        "#..#.#.#",
-        "+#....#+",
-    ];
-    // Each pattern pixel covers 2×2 output pixels, so a stitch is 16×14.
-    const knit = (base: number, x: number, y: number) => {
-        const c = stitch[Math.floor((y % 14) / 2)][Math.floor((x % 16) / 2)];
-        return palette[Math.min(3, Math.max(0, base + (c === "." ? -1 : c === "+" ? 1 : 0)))];
-    };
-    for (let x = 0; x < 512; x++) {
-        for (let y = 294; y < 378; y++) assert.equal(color(x, y), knit(0, x, y));
-        for (let y = 420; y < 512; y++) assert.equal(color(x, y), knit(3, x, y));
+    for (let y = 0; y < 512; y++) {
+        for (let x = 0; x < 512; x++) {
+            assert.ok(palette.includes(color(x, y)));
+            // Every pixel matches the top-left of its 4×4 block.
+            assert.equal(color(x, y), color(x & ~3, y & ~3));
+        }
     }
-    // The mid-gray panel dithers between neighboring steps instead of one flat color.
+    // Solid black and white stay solid; mid gray dithers between neighboring steps.
+    for (let x = 0; x < 512; x += 4) {
+        for (let y = 272; y < 376; y += 4) assert.equal(color(x, y), palette[0]);
+        for (let y = 400; y < 512; y += 4) assert.equal(color(x, y), palette[3]);
+    }
     const mid = new Set<number>();
-    for (let y = 28; y < 112; y += 14) for (let x = 0; x < 512; x += 16) mid.add(color(x, y));
-    assert.ok(mid.size > 1);
+    for (let y = 16; y < 112; y += 4) for (let x = 0; x < 512; x += 4) mid.add(color(x, y));
+    assert.deepEqual(mid, new Set([palette[2], palette[3]]));
     const cover = await makeCover(input);
     const meta = await sharp(cover).metadata();
     assert.deepEqual([meta.width, meta.height], [520, 274]);
