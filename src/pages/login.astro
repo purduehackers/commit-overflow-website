@@ -1,6 +1,8 @@
 ---
 import Pfp from "../layouts/Pfp.astro";
-if (Astro.locals.user) return Astro.redirect("/pfp-generator");
+import { pfpTarget } from "../lib/pfp-target";
+const { username, query } = pfpTarget(Astro.url.searchParams);
+if (Astro.locals.user) return Astro.redirect("/pfp-generator" + query);
 ---
 
 <Pfp>
@@ -11,8 +13,16 @@ if (Astro.locals.user) return Astro.redirect("/pfp-generator");
         height="256"
         alt="A snowman wearing a green hat in the Commit Overflow palette"
     />
-    <p>Get your Discord profile picture Overflowified.</p>
-    <button class="join" data-action="in" data-destination="pfp" aria-label="Sign in with ID">
+    <p style="overflow-wrap:anywhere">
+        Get {username ? "@" + username + "’s" : "your"} Discord profile picture Overflowified.
+    </p>
+    <button
+        class="join"
+        data-action="in"
+        data-destination="pfp"
+        data-query={query}
+        aria-label="Sign in with ID"
+    >
         [ Sign in with ID → ]
     </button>
 </Pfp>

@@ -4,8 +4,10 @@ import type { Hat } from "../lib/hat";
 interface Props {
     src: string;
     hat: Hat;
+    username?: string;
 }
-const { src, hat } = Astro.props;
+const { src, hat, username } = Astro.props;
+const owner = username ? "@" + username + "’s" : "Your";
 ---
 
 <div id="pfp-editor" data-x={hat.x} data-y={hat.y}>
@@ -15,7 +17,7 @@ const { src, hat } = Astro.props;
         src={src}
         width="512"
         height="512"
-        alt="Your Discord avatar dithered in Commit Overflow green"
+        alt={owner + " Discord avatar dithered in Commit Overflow green"}
     />
     <canvas
         class="portrait"
@@ -23,7 +25,7 @@ const { src, hat } = Astro.props;
         height="128"
         hidden
         tabindex="0"
-        aria-label="Your avatar with a Santa hat. Drag or use the arrow keys to move the hat."
+        aria-label={owner + " avatar with a Santa hat. Drag or use the arrow keys to move the hat."}
     ></canvas>
     <div id="adjust" hidden>
         <p>Drag the hat to move it.</p>
@@ -43,7 +45,11 @@ const { src, hat } = Astro.props;
             Reset
         </button>
     </div>
-    <a class="join" download="commit-overflow.png" href={src}>
+    <a
+        class="join"
+        download={username ? "commit-overflow-" + username + ".png" : "commit-overflow.png"}
+        href={src}
+    >
         [ Download PNG ↓ ]
     </a>
 </div>

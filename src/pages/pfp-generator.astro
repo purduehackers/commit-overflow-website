@@ -2,23 +2,32 @@
 import HatEditor from "../components/HatEditor.astro";
 import Pfp from "../layouts/Pfp.astro";
 import { generatePfp } from "../lib/pfp";
+import { pfpTarget } from "../lib/pfp-target";
 
-if (!Astro.locals.user) return Astro.redirect("/login");
-// Serve one private, self-contained image for preview and download.
-// A missing connection and a temporary lookup failure need different fixes.
-const avatar = await generatePfp(Astro.locals.user.id).catch(() => undefined);
+const { username, query } = pfpTarget(Astro.url.searchParams);
+if (!Astro.locals.user) return Astro.redirect("/login" + query);
+
+const avatar =
+    username === null
+        ? "invalid"
+        : await generatePfp(Astro.locals.user.id, username).catch(() => "unavailable" as const);
+const retry = "/pfp-generator" + query;
 ---
 
 <Pfp>
-    {avatar ? (
-        <HatEditor
-            src={"data:image/png;base64," + avatar.png.toString("base64")}
-            hat={avatar.hat}
-        />
+    {typeof avatar === "object" ? (
+        <>
+            {username && <p class="target">@{username}</p>}
+            <HatEditor
+                src={"data:image/png;base64," + avatar.png.toString("base64")}
+                hat={avatar.hat}
+                username={username ?? undefined}
+            />
+        </>
     ) : (
         <>
             <img class="portrait" src="/snowpal.svg" width="256" height="256" alt="" />
-            {avatar === null ? (
+            {avatar === "unconnected" ? (
                 <>
                     <p>
                         Open{" "}
@@ -29,20 +38,54 @@ const avatar = await generatePfp(Astro.locals.user.id).catch(() => undefined);
                         >
                             ID settings ↗
                         </a>{" "}
-                        to link Discord, then come back here for your picture.
+                        to link Discord, then come back here and check again.
                     </p>
-                    <a class="join" href="/pfp-generator">
+                    <a class="join" href={retry}>
                         [ Check again ]
                     </a>
                 </>
+            ) : avatar === "invalid" ? (
+                <p>
+                    Use one Discord username, like <code>?username=yourname</code>.
+                </p>
+            ) : avatar === "not-found" ? (
+                <p>
+                    Couldn’t find @{username} in Purdue Hackers. Check their exact Discord username.
+                </p>
+            ) : avatar === "not-member" ? (
+                <p>
+                    Join the <a href="https://discord.gg/phack">Purdue Hackers Discord</a> to make
+                    pictures for other members.
+                </p>
             ) : (
                 <>
-                    <p role="alert">We couldn’t load your Discord picture. Give it another try.</p>
-                    <a class="join" href="/pfp-generator">
+                    <p role="alert">
+                        We couldn’t load {username ? "@" + username + "’s" : "your"} Discord
+                        picture. Give it another try.
+                    </p>
+                    <a class="join" href={retry}>
                         [ Try again ]
                     </a>
                 </>
             )}
         </>
     )}
+    {query && avatar !== "unconnected" && (
+        <p class="target">
+            <a href="/pfp-generator">Use my picture</a>
+        </p>
+    )}
 </Pfp>
+
+<style>
+    p {
+        overflow-wrap: anywhere;
+    }
+    .target {
+        margin-top: 12px;
+    }
+    code {
+        font: inherit;
+        overflow-wrap: anywhere;
+    }
+</style>
