@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import { discordAvatarUrl } from "./avatar";
+import { placeHat } from "./hat";
 import { makePfp } from "./cover";
 import { required } from "./db";
 import { linkedDiscord } from "./directory";
@@ -54,5 +55,8 @@ export async function generatePfp(userId: string) {
         signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) throw new Error("Discord avatar unavailable");
-    return makePfp(Buffer.from(await response.arrayBuffer()));
+    const bytes = Buffer.from(await response.arrayBuffer());
+    const png = await makePfp(bytes);
+    const hat = await placeHat(bytes);
+    return { png, hat };
 }

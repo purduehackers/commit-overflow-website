@@ -1,33 +1,24 @@
 ---
+import HatEditor from "../components/HatEditor.astro";
 import Pfp from "../layouts/Pfp.astro";
 import { generatePfp } from "../lib/pfp";
 
 if (!Astro.locals.user) return Astro.redirect("/login");
 // Serve one private, self-contained image for preview and download.
 // A missing connection and a temporary lookup failure need different fixes.
-const png = await generatePfp(Astro.locals.user.id).catch(() => undefined);
-const src = png && "data:image/png;base64," + png.toString("base64");
+const avatar = await generatePfp(Astro.locals.user.id).catch(() => undefined);
 ---
 
 <Pfp>
-    {src ? (
-        <>
-            <img
-                class="portrait"
-                src={src}
-                width="512"
-                height="512"
-                alt="Your Discord avatar dithered in Commit Overflow green"
-            />
-            <p>Overflowified! Save it and set it as your Discord profile picture.</p>
-            <a class="join" href={src} download="commit-overflow.png">
-                [ Download PNG ↓ ]
-            </a>
-        </>
+    {avatar ? (
+        <HatEditor
+            src={"data:image/png;base64," + avatar.png.toString("base64")}
+            hat={avatar.hat}
+        />
     ) : (
         <>
             <img class="portrait" src="/snowpal.svg" width="256" height="256" alt="" />
-            {png === null ? (
+            {avatar === null ? (
                 <>
                     <p>
                         Open{" "}
