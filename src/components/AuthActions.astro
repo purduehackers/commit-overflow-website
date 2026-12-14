@@ -5,6 +5,7 @@
                 b.disabled = true;
                 try {
                     const generator = b.dataset.destination === "pfp";
+                    const query = b.dataset.query ?? "";
                     const login = b.dataset.action === "in";
                     const response = await fetch(
                         "/api/auth/" + (login ? "sign-in/social" : "sign-out"),
@@ -15,9 +16,10 @@
                                 login
                                     ? {
                                           provider: "purduehackers",
-                                          callbackURL: generator ? "/pfp-generator" : "/me",
+                                          callbackURL: generator ? "/pfp-generator" + query : "/me",
                                           errorCallbackURL: generator
-                                              ? "/login?authError=1"
+                                              ? "/login?authError=1" +
+                                                (query ? "&" + query.slice(1) : "")
                                               : "/?authError=1",
                                       }
                                     : {},
