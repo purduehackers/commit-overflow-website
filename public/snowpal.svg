@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" shape-rendering="crispEdges">
+  <defs>
+    <pattern id="snow" width="2" height="2" patternUnits="userSpaceOnUse">
+      <path fill="#46bd66" d="M0 0h2v2H0z"/><path fill="#a4ffbb" d="M0 0h1v1H0zM1 1h1v1H1z"/>
+    </pattern>
+    <pattern id="knit" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path fill="#205c34" d="M0 0h4v4H0z"/><path fill="#46bd66" d="M0 0h2v2H0zM2 2h2v2H2z"/>
+    </pattern>
+    <pattern id="night" width="4" height="4" patternUnits="userSpaceOnUse">
+      <path fill="#0d0d0d" d="M0 0h4v4H0z"/><path fill="#205c34" d="M0 0h1v1H0zM2 2h1v1H2z"/>
+    </pattern>
+    <path id="star" d="M-1-5h2v3h1v1h3v2H2v1H1v3h-2V2h-1V1h-3v-2h3v-1h1z"/>
+  </defs>
+  <path fill="url(#night)" d="M0 0h128v128H0z"/>
+  <g fill="#a4ffbb">
+    <use href="#star" x="30" y="32"/><use href="#star" x="106" y="61"/><use href="#star" x="13" y="73"/>
+    <path d="M18 50h2v2h-2zM98 36h3v3h-3zM36 15h2v2h-2zM114 84h2v2h-2zM22 92h3v3h-3zM108 48h1v1h-1zM89 18h2v2h-2z"/>
+  </g>
+  <circle cx="64" cy="128" r="44" fill="url(#snow)"/>
+  <circle cx="61" cy="126" r="41" fill="#a4ffbb"/>
+  <path fill="#205c34" d="M66 100h18v28H66zM34 82h59v22H34z"/>
+  <path fill="url(#knit)" d="M69 98h12v30H69zM32 83h63v16H32z"/>
+  <path fill="#46bd66" d="M32 83h63v7H32zM69 109h12v4H69zM69 119h12v4H69z"/>
+  <circle cx="63" cy="62" r="33" fill="url(#snow)"/>
+  <circle cx="60" cy="59" r="32" fill="#a4ffbb"/>
+  <path fill="#0d0d0d" d="M42 60h5v7h-5zM70 60h5v7h-5zM46 78h4v4h-4zM54 82h4v4h-4zM62 82h4v4h-4zM70 78h4v4h-4zM57 110h7v7h-7z"/>
+  <path fill="#205c34" d="M41 72l20-5v9z"/>
+  <path fill="url(#knit)" d="M31 47V35h5v-7h6v-5h9v-4h22v4h9v5h6v7h5v12z"/>
+  <path fill="#205c34" d="M27 42h71v13H27z"/>
+  <path fill="#46bd66" d="M27 40h71v10H27z"/>
+  <path stroke="#205c34" stroke-width="2" stroke-dasharray="2 5" d="M31 45h64"/>
+  <circle cx="62" cy="14" r="8" fill="url(#snow)"/>
+</svg>

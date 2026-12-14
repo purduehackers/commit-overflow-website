@@ -1,107 +1,33 @@
-# Commit Overflow
+# Commit Overflow winter teaser
 
-> **21 Days of Code.** Purdue Hackers' annual winter break coding challenge.
+`main` serves the [countdown](https://commit.purduehackers.com/) and [PFP generator](https://commit.purduehackers.com/pfp-generator). The community graph, projects, feed, editor and Discord sync live on [the 2026 branch](https://github.com/purduehackers/commit-overflow-website/tree/codex/commit-overflow-2026) until launch.
 
-![Commit Overflow Screenshot](TODO: Add screenshot)
+## Development
 
-This repository contains the source code for the Commit Overflow 2025-2026 website. It tracks participants' daily git commits, visualizing their progress and maintaining a live leaderboard during the event (Dec 22, 2025 - Jan 12, 2026).
+Use Node 24 and Bun. The default Astro build on this branch serves the countdown in `teaser/pages` and only the server routes listed in `teaser/routes.ts`. No build flag is required.
 
-## Tech Stack
-
-Built with the [T3 Stack](https://create.t3.gg/) philosophy in mind, but adapted for the edge.
-
-- **Framework:** [Astro 5](https://astro.build/) (SSR)
-- **UI:** React 19, Tailwind CSS
-- **Database:** Cloudflare D1
-- **Cache/KV:** Redis over TCP/TLS
-- **Integrations:** Discord API
-- **Deployment:** Vercel
-
-## Local Development
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) (v18+) or [Bun](https://bun.sh/) (recommended)
-- Git
-
-### Environment Variables
-
-Create a `.env` file in the root directory with the following keys (see `env.ts` for schema):
-
-```bash
-# Cloudflare D1 (Database)
-D1_ACCOUNT_ID=
-D1_DATABASE_ID=
-D1_API_TOKEN=
-
-# Discord API (Auth & Bot)
-DISCORD_CLIENT_ID=
-DISCORD_BOT_TOKEN=
-
-# Redis (use rediss:// with the commit ACL user in production)
-REDIS_URL=redis://localhost:6379
+```sh
+bun install --frozen-lockfile
+cp .env.example .env.local
+bun run db:migrate
+bun run dev
 ```
 
-### Running Locally
+The countdown works without login. To test sign-in, configure the ID client and Better Auth in `.env.local`. Use a local or separate preview database. The auth schema and migration history are shared with the event site so existing sign-ins survive launch.
 
-```bash
-# Install dependencies
-bun install
-
-# Start development server
-bun dev
+```sh
+bun run lint
+bun run test
+bun run build
 ```
 
-The site will be available at `http://localhost:4321`.
+## ID and avatars
 
-### Commands
+1. Set `BETTER_AUTH_URL` to the site origin, generate a unique `BETTER_AUTH_SECRET` and set `ID_CLIENT_ID` and `ID_CLIENT_SECRET`. The ID app needs authorization code with PKCE and `openid profile email`. Its server credentials need `directory:roles directory:discord` on the ID Directory resource. A separate directory client can use `ID_DIRECTORY_CLIENT_ID` and `ID_DIRECTORY_CLIENT_SECRET`.
+2. Register both callbacks with ID. Add an exact callback for any authenticated staging origin as well.
+   - `http://localhost:4321/api/auth/callback/purduehackers`
+   - `https://commit.purduehackers.com/api/auth/callback/purduehackers`
 
-| Command       | Description                          |
-| :------------ | :----------------------------------- |
-| `bun dev`     | Start local dev server               |
-| `bun build`   | Type-check and build for production  |
-| `bun preview` | Preview the production build locally |
-| `bun lint`    | Run Oxlint for code analysis         |
-| `bun format`  | Format code with Oxfmt               |
+The community site and teaser share `/login`, `/pfp-generator`, Better Auth and the same ID callback. The generator looks up the signed-in member's Discord connection each time, even before they have a project. It Atkinson-dithers a 128×128 still in the project cover palette and enlarges it to 512×512 with hard edges, so each dot is a 4×4 block. It serves the result inline with private, no-store headers. It never changes the Discord account or stores the result.
 
-## Project Structure
-
-```text
-src/
-├── components/   # UI components (React & Astro)
-│   ├── CommitChart.tsx   # Activity visualization
-│   ├── Leaderboard.tsx   # Ranking system
-│   └── ...
-├── lib/          # Backend logic & utilities
-│   ├── d1.ts     # Database interactions
-│   ├── redis.ts  # Caching layer
-│   └── ...
-├── pages/        # File-based routing
-│   ├── api/      # Server-side API endpoints
-│   └── index.astro
-└── styles/       # Global Tailwind styles
-```
-
-## Deployment
-
-This project is configured for deployment on **Vercel** with the Astro Vercel Adapter.
-Pushes to `main` should trigger a production build.
-
-## Links
-
-- [Purdue Hackers](https://purduehackers.com)
-- [Astro Documentation](https://docs.astro.build)
-
-## Redis deployment
-
-Set the server-only `REDIS_URL` in Vercel to
-`rediss://commit:<password>@redis.server.purduehackers.com:6379`. The cache uses
-a lazy native Redis connection with TLS certificate verification and ACL
-authentication. The old `KV_REST_API_*` variables are no longer used.
-
-Redis holds rebuildable Discord data and generated summaries. Starting empty
-causes cache misses, including new summary-generation requests; copy the cache
-with its remaining TTLs if avoiding that work matters. Existing keys and JSON
-values remain compatible. D1 records and authentication are unchanged.
-
-Pattern invalidation uses `SCAN` and deletes only matching keys.
+The read-only Discord lookup in `integrations/discord-avatar` runs separately in the bot's Vercel project. In a clean directory linked to the bot project, run `sh build.sh` next to `index.cjs` and deploy the prebuilt output as an isolated preview with `PFP_PREVIEW_KEY` and `PFP_PRODUCTION_KEY` set to independent random secrets. Keep that deployment available. Set the website's sensitive `PFP_LOOKUP_URL` to the deployment-specific share URL for `/api/avatar` and `PFP_LOOKUP_SECRET` to the corresponding signing key. The lookup accepts signed POST requests for 60 seconds and returns only the avatar hash. No Discord token or project-wide protection bypass is needed on the site.

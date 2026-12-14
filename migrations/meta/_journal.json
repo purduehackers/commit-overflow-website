@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797192519309,
+      "tag": "0000_winter_2026",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797193661786,
+      "tag": "0001_discord_avatar",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797194265286,
+      "tag": "0002_directory_profiles",
+      "breakpoints": true
+    }
+  ]
+}

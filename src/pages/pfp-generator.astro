@@ -1,0 +1,57 @@
+---
+import Pfp from "../layouts/Pfp.astro";
+import { generatePfp } from "../lib/pfp";
+
+if (!Astro.locals.user) return Astro.redirect("/login");
+// Serve one private, self-contained image for preview and download.
+// A missing connection and a temporary lookup failure need different fixes.
+const png = await generatePfp(Astro.locals.user.id).catch(() => undefined);
+const src = png && "data:image/png;base64," + png.toString("base64");
+---
+
+<Pfp>
+    {src ? (
+        <>
+            <img
+                class="portrait"
+                src={src}
+                width="512"
+                height="512"
+                alt="Your Discord avatar dithered in Commit Overflow green"
+            />
+            <p>Overflowified! Save it and set it as your Discord profile picture.</p>
+            <a class="join" href={src} download="commit-overflow.png">
+                [ Download PNG ↓ ]
+            </a>
+        </>
+    ) : (
+        <>
+            <img class="portrait" src="/snowpal.svg" width="256" height="256" alt="" />
+            {png === null ? (
+                <>
+                    <p>
+                        Open{" "}
+                        <a
+                            href="https://id.purduehackers.com/"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >
+                            ID settings ↗
+                        </a>{" "}
+                        to link Discord, then come back here for your picture.
+                    </p>
+                    <a class="join" href="/pfp-generator">
+                        [ Check again ]
+                    </a>
+                </>
+            ) : (
+                <>
+                    <p role="alert">We couldn’t load your Discord picture. Give it another try.</p>
+                    <a class="join" href="/pfp-generator">
+                        [ Try again ]
+                    </a>
+                </>
+            )}
+        </>
+    )}
+</Pfp>
