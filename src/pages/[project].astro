@@ -1,0 +1,128 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Graph from "../components/Graph.astro";
+import Posts from "../components/Posts.astro";
+import Avatar from "../components/Avatar.astro";
+import Cover from "../components/Cover.astro";
+import Pager from "../components/Pager.astro";
+import { listings, previousProjectHref, query, limit } from "../lib/public";
+import { days, activeDay, dateName, plural, BADGE, dayOf, today } from "../lib/dates";
+const handle = Astro.params.project ?? "";
+const [item] = handle.startsWith("@") ? await listings(handle.slice(1).toLowerCase()) : [];
+if (!item && handle.startsWith("@")) {
+    const canonical = await previousProjectHref(handle.slice(1).toLowerCase());
+    if (canonical) return Astro.redirect(canonical + Astro.url.search, 302);
+}
+if (!item) return Astro.rewrite("/404");
+const day = activeDay(Astro.url.searchParams.get("day"));
+const selected = item.posts.filter((post) => !day || day === post.day);
+const max = limit(Astro.url, day ? 500 : 12);
+const owner = Astro.locals.project?.thread === item.thread;
+const done = item.stats.total >= BADGE;
+const active = Math.max(
+    days.filter((d) => d <= today()).length,
+    days.indexOf(item.posts[0]?.day) + 1,
+);
+---
+
+<Layout title={item.title + " by @" + item.handle}>
+    {day && (
+        <div class="section">
+            <a href={"/?day=" + day + "#activity"}>← Community on {dateName(day)}</a>
+        </div>
+    )}
+    <section class="hero section ruled">
+        <div class="introBlock">
+            <div class="inline">
+                <Avatar project={item} size={48} />
+                <div>
+                    <h1>{item.title}</h1>
+                    <p class="muted">
+                        {item.displayName && item.displayName.toLowerCase() !== item.handle && (
+                            <>{item.displayName} </>
+                        )}
+                        <span class="green">@{item.handle}</span>
+                    </p>
+                </div>
+            </div>
+            {item.description && <p class="pre">{item.description}</p>}
+            {!owner && (
+                <dl>
+                    <dt>Building since</dt>
+                    <dd>{dateName(item.posts.at(-1)?.day ?? dayOf(item.created))}</dd>
+                    <dt>Days building</dt>
+                    <dd>
+                        {item.stats.total}
+                        {active > 0 && " of " + active}
+                    </dd>
+                </dl>
+            )}
+            {(item.url || owner) && (
+                <div class="links">
+                    {owner && <a href="/me?edit=1">Edit project</a>}
+                    {item.url && (
+                        <a href={item.url} rel="noreferrer ugc">
+                            Project link ↗
+                        </a>
+                    )}
+                </div>
+            )}
+        </div>
+        <Cover item={item} />
+    </section>
+    {owner && (
+        <section class="badge ruled">
+            <img
+                src={"/images/" + (done ? "badge" : "progress") + ".svg"}
+                width="96"
+                height="96"
+                alt=""
+            />
+            <div>
+                <div class="between">
+                    <h2>
+                        {item.stats.total} of {BADGE} days
+                    </h2>
+                    <span class="muted">{item.stats.current}-day streak</span>
+                </div>
+                <div class="steps">
+                    {Array.from({ length: BADGE }, (_, i) => (
+                        <i class:list={{ earned: item.stats.total > i }}></i>
+                    ))}
+                </div>
+                <p class="muted">
+                    {done
+                        ? "You earned your badge!"
+                        : plural(BADGE - item.stats.total, "more day") +
+                          " to earn your badge."}{" "}
+                    Days reset at 6 am in Indianapolis.
+                </p>
+            </div>
+        </section>
+    )}
+    <section id="feed">
+        <div class="between feedTitle">
+            <h2>
+                Updates{" "}
+                <span class="muted">
+                    {" "}
+                    / {day && dateName(day) + " / "}
+                    {selected.length}
+                </span>
+            </h2>
+            <Pager counts={item.counts} day={day} reset="All dates" />
+        </div>
+        <Graph counts={item.counts} selected={day} />
+        <Posts entries={selected.slice(0, max).map((post) => ({ item, post }))} filtered={!!day} />
+        {!selected.length && (
+            <p class="emptyState">{day ? "No updates on this day." : "No updates yet."} </p>
+        )}
+        {selected.length > max && (
+            <div class="bottom between">
+                <a href={query(Astro.url, { limit: max + 20 }) + "#post-" + selected[max].message}>
+                    More updates ↓
+                </a>
+            </div>
+        )}
+    </section>
+</Layout>

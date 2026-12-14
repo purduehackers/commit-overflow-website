@@ -10,7 +10,7 @@ import { SignJWT, generateKeyPair, exportJWK } from "jose";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import { database } from "../src/lib/db";
 import { createAuth } from "../src/lib/auth";
-import { linkedDiscord } from "../src/lib/directory";
+import { matchProject } from "../src/lib/identity";
 
 function cookies(res: Response) {
     return res.headers
@@ -102,7 +102,7 @@ await test("ID sign-in uses PKCE, checks the signed subject and creates a databa
         new Request(origin + "/api/auth/sign-in/social", {
             method: "POST",
             headers: { origin, "Content-Type": "application/json" },
-            body: JSON.stringify({ provider: "purduehackers", callbackURL: "/pfp-generator" }),
+            body: JSON.stringify({ provider: "purduehackers", callbackURL: "/me" }),
         }),
     );
     assert.equal(login.status, 200);
@@ -118,7 +118,7 @@ await test("ID sign-in uses PKCE, checks the signed subject and creates a databa
     const done = await auth.handler(new Request(callback, { headers: { cookie: cookies(login) } }));
     assert.equal(
         new URL(done.headers.get("location")!, origin).pathname,
-        "/pfp-generator",
+        "/me",
         done.headers.get("location") ?? "No redirect",
     );
     assert(exchange);
@@ -128,15 +128,14 @@ await test("ID sign-in uses PKCE, checks the signed subject and creates a databa
     const link = await db.query.account.findFirst();
     assert.equal(link?.accountId, person.sub);
     assert.equal(link?.providerId, "purduehackers");
+    assert.equal((await matchProject(session.user.id, async () => null)).state, "unconnected");
     assert.equal(
-        await linkedDiscord(session.user.id, async (sub) => ({ sub: sub!, discord_id: null })),
-        null,
-    );
-    assert.equal(
-        await linkedDiscord(session.user.id, async (sub) => {
-            assert.equal(sub, person.sub);
-            return { sub: person.sub, discord_id: "800000000000000000" };
-        }),
-        "800000000000000000",
+        (
+            await matchProject(session.user.id, async (sub) => ({
+                sub: sub ?? person.sub,
+                discord_id: "800000000000000000",
+            }))
+        ).state,
+        "no-thread",
     );
 });

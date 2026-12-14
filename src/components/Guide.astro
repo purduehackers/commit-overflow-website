@@ -1,0 +1,47 @@
+---
+import { discordUrl } from "../lib/discord";
+---
+
+<section class="split section ruled">
+    <div class="stack">
+        <h2>How to play</h2>
+        {[
+            [
+                "Choose one project.",
+                "Start a thread in the Commit Overflow forum. Its title becomes your public project name.",
+            ],
+            [
+                "Post progress in your thread.",
+                "Show us what changed with a link, a photo or a video. Build on 10 different days to earn your badge. Days start at 6 am in Indianapolis.",
+            ],
+            [
+                "React to your update with 🟩.",
+                "Wack Hacker adds the marked update to your public project and the community feed. Remove the reaction to take the post off the site.",
+            ],
+        ].map(([label, detail], i) => (
+            <div class="step">
+                <span class="green">0{i + 1}</span>
+                <div>
+                    <p>{label}</p>
+                    <p class="muted">{detail}</p>
+                </div>
+            </div>
+        ))}
+    </div>
+    <div class="stack">
+        <h2>Claim your project</h2>
+        <p>
+            Sign in with Purdue Hackers ID. We’ll find the thread you started using the Discord
+            account connected to your ID.
+        </p>
+        <p class="muted">
+            Add a description, link and cover image. Your cover gets a green dither effect. Photos
+            in the feed keep their original colors.
+        </p>
+    </div>
+</section>
+{!Astro.locals.project && (
+    <div class="section ruled">
+        <a href={discordUrl()}>Start a thread in Discord ↗</a>
+    </div>
+)}

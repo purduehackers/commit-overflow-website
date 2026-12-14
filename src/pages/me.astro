@@ -1,0 +1,223 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Cover from "../components/Cover.astro";
+import { discordUrl } from "../lib/discord";
+import Avatar from "../components/Avatar.astro";
+import { matchProject } from "../lib/identity";
+import { saveProject, threadImages } from "../lib/editor";
+import { listings, projectHref, coverUrl } from "../lib/public";
+const user = Astro.locals.user;
+const match = user ? await matchProject(user.id) : null;
+const project = match?.state === "linked" ? match.project : null;
+const href = project ? projectHref(project.handle) : "/me";
+let error: string | null = null;
+if (Astro.request.method === "POST") {
+    if (
+        !user ||
+        match?.state !== "linked" ||
+        Astro.request.headers.get("origin") !== Astro.url.origin
+    )
+        return new Response("Unauthorized", { status: 403 });
+    if (Number(Astro.request.headers.get("content-length")) > 4_150_000)
+        return new Response("Please upload a cover smaller than 4 MB.", { status: 413 });
+    try {
+        error = await saveProject(match, await Astro.request.formData());
+    } catch {
+        error = "We could not save your project. Refresh to check your thread and try again.";
+    }
+    if (!error) return Astro.redirect(href, 303);
+}
+if (project?.subject && !Astro.url.searchParams.has("edit") && !error) return Astro.redirect(href);
+const item = project ? (await listings(project.handle))[0] : null;
+const images = threadImages(item?.posts ?? []);
+---
+
+<Layout title="My project">
+    {!user ? (
+        <section class="section stack">
+            <h2>Claim your project</h2>
+            <p>
+                Sign in with Purdue Hackers ID to find your Discord thread and customize your public
+                page.
+            </p>
+            <div>
+                <button class="solid" data-action="in">
+                    Sign in with ID
+                </button>
+            </div>
+        </section>
+    ) : item && project ? (
+        <form class="editor" method="POST" enctype="multipart/form-data">
+            <section class="section ruled">
+                <div class="between">
+                    <h2>{project.subject ? "Edit project" : "Claim your project"}</h2>
+                    <div class="inline">
+                        <Avatar project={item} />
+                        <span>@{item.handle}</span>
+                    </div>
+                </div>
+                {error && (
+                    <p class="error" role="alert">
+                        {error}
+                    </p>
+                )}
+            </section>
+            <input type="hidden" name="thread" value={item.thread} />
+            <div class="split section ruled">
+                <div class="stack">
+                    <label>
+                        Project name
+                        <input required name="title" maxlength="100" value={item.title} />
+                    </label>
+                    <label>
+                        About the project
+                        <textarea
+                            name="description"
+                            rows="5"
+                            maxlength="1200"
+                            placeholder="What are you making?"
+                        >{item.description}</textarea>
+                    </label>
+                    <label>
+                        Project link (optional)
+                        <input
+                            type="url"
+                            name="url"
+                            maxlength="500"
+                            value={item.url ?? ""}
+                            placeholder="https://"
+                        />
+                    </label>
+                </div>
+                <div class="stack">
+                    <p class="muted">Cover image</p>
+                    <Cover item={item} editor />
+                    <input type="hidden" name="choice" value="keep" />
+                    <input
+                        hidden
+                        id="upload"
+                        name="cover"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                    />
+                    <div class="links">
+                        <button type="button" id="pick">
+                            Upload cover
+                        </button>
+                        {images.length > 0 && (
+                            <button
+                                type="button"
+                                id="browse"
+                                aria-expanded="false"
+                                aria-controls="picker"
+                            >
+                                Choose from thread
+                            </button>
+                        )}
+                        <button type="button" id="clear" hidden={!coverUrl(item)}>
+                            Remove
+                        </button>
+                    </div>
+                    <div hidden id="picker" class="picker">
+                        {images.map((file, i) => (
+                            <button type="button" data-index={file.key} aria-pressed="false">
+                                <img
+                                    src={file.url}
+                                    alt={file.alt || "Thread photo " + (i + 1)}
+                                    loading="lazy"
+                                />
+                            </button>
+                        ))}
+                    </div>
+                    <p id="note" class="muted">
+                        JPEG, PNG or WebP up to 4 MB.
+                    </p>
+                </div>
+            </div>
+            <div class="links section">
+                <button type="submit" class="solid">
+                    {project.subject ? "Save changes" : "Claim project"}
+                </button>
+                {project.subject && <a href={href}>Cancel</a>}
+            </div>
+        </form>
+    ) : (
+        <>
+            <section class="section ruled stack">
+                <h2>Welcome, {user.name.split(" ")[0]}!</h2>
+                {match?.state === "unavailable" ? (
+                    <p>
+                        We couldn’t check your Discord connection with ID.{" "}
+                        <a href="/me">Try again</a>
+                    </p>
+                ) : match?.state === "conflict" ? (
+                    <p>
+                        This project is already claimed. Contact a Purdue Hackers organizer for
+                        help.
+                    </p>
+                ) : match?.state === "unconnected" ? (
+                    <p>
+                        Link Discord in <a href="https://id.purduehackers.com/">ID settings</a> to
+                        claim your project. Then <a href="/me">refresh</a>.
+                    </p>
+                ) : (
+                    <p>
+                        Start your project in the <a href={discordUrl()}>Discord forum</a>, then{" "}
+                        <a href="/me">check for your thread</a>.
+                    </p>
+                )}
+            </section>
+        </>
+    )}
+</Layout>
+<script>
+    const form = document.querySelector<HTMLFormElement>(".editor");
+    if (form) {
+        const upload = form.querySelector<HTMLInputElement>("#upload")!;
+        const choice = form.querySelector<HTMLInputElement>("[name=choice]")!;
+        const box = form.querySelector<HTMLElement>("[data-editor]")!;
+        const image = box.querySelector("img")!;
+        const picker = form.querySelector<HTMLElement>("#picker")!;
+        const browse = form.querySelector<HTMLButtonElement>("#browse");
+        let objectURL = "";
+        function preview(src: string, kind: string) {
+            if (objectURL) URL.revokeObjectURL(objectURL);
+            choice.value = kind;
+            if (kind !== "upload") upload.value = "";
+            box.classList.toggle("dither", !!src);
+            if (src) image.src = src;
+            else image.removeAttribute("src");
+            image.hidden = !src;
+            form!.querySelector<HTMLButtonElement>("#clear")!.hidden = !src;
+            box.querySelector<HTMLElement>(".blank")!.hidden = !!src;
+            picker
+                .querySelectorAll("button")
+                .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.index === kind)));
+        }
+        form.querySelector<HTMLButtonElement>("#pick")!.onclick = () => upload.click();
+        upload.onchange = () => {
+            const file = upload.files?.[0];
+            if (!file) return;
+            if (file.size > 4000000) {
+                upload.value = "";
+                document.getElementById("note")!.textContent =
+                    "This file is too large. Choose a photo under 4 MB.";
+                return;
+            }
+            const url = URL.createObjectURL(file);
+            preview(url, "upload");
+            objectURL = url;
+        };
+        if (browse)
+            browse.onclick = () => {
+                picker.hidden = !picker.hidden;
+                browse.setAttribute("aria-expanded", String(!picker.hidden));
+            };
+        picker
+            .querySelectorAll("button")
+            .forEach(
+                (b) => (b.onclick = () => preview(b.querySelector("img")!.src, b.dataset.index!)),
+            );
+        form.querySelector<HTMLButtonElement>("#clear")!.onclick = () => preview("", "remove");
+    }
+</script>

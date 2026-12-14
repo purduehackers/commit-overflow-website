@@ -1,5 +1,19 @@
 ---
 import WinterHeader from "../../src/components/WinterHeader.astro";
+import WinterWind from "../../src/components/WinterWind.astro";
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+// The local-only animation panel, if src/components/dev exists (it isn't committed).
+const devPanel = import.meta.env.DEV
+    ? Object.values(
+          import.meta.glob<{ default: AstroComponentFactory }>(
+              "../../src/components/dev/AnimationTuner.astro",
+              {
+                  eager: true,
+              },
+          ),
+      )
+    : [];
+const AnimationTuner = devPanel[0]?.default;
 export const prerender = true;
 ---
 
@@ -34,6 +48,7 @@ export const prerender = true;
         <script is:inline src="/countdown.js" defer></script>
     </head>
     <body>
+        <WinterWind />
         <div class="sky" aria-hidden="true"></div>
         <main>
             <header>
@@ -67,5 +82,6 @@ export const prerender = true;
             </div>
         </main>
         <div class="landscape" aria-hidden="true"></div>
+        {AnimationTuner && <AnimationTuner />}
     </body>
 </html>

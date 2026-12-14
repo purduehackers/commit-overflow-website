@@ -4,6 +4,8 @@
     "type": "module",
     "scripts": {
         "dev": "node --env-file-if-exists=.env.local node_modules/astro/astro.js dev",
+        "dev:teaser": "COMMIT_OVERFLOW_TEASER=1 bun run dev",
+        "build:teaser": "COMMIT_OVERFLOW_TEASER=1 bun run build",
         "build": "astro check && astro build",
         "preview": "astro preview",
         "check": "astro check",

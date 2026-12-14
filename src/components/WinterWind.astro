@@ -1,0 +1,212 @@
+---
+// Pixel wind that curls through the landing page's trees. Automatic gusts blow in from
+// either edge, and a click sends one from the cursor in the direction the mouse moved.
+// Without JavaScript, or with reduced motion, the page keeps its still images.
+---
+
+<script>
+    import { WIND } from "../lib/winter/settings";
+    import { createWind, type Tree } from "../lib/winter/wind";
+    import {
+        collectSmoke,
+        collectTrees,
+        createLandscape,
+        inlineHeaderTrees,
+    } from "../lib/winter/scene";
+    import type { Smoke } from "../lib/winter/wind";
+
+    async function start() {
+        const landscape = document.querySelector<HTMLElement>(".landscape");
+        if (!landscape || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const [clearing, west, east] = await Promise.all(
+            ["/clearing.svg", "/firs-west.svg", "/firs-east.svg"].map(async (url) =>
+                (await fetch(url)).text(),
+            ),
+        );
+        const values = { ...WIND };
+        // windMode: 0 automatic gusts only, 1 clicks only, 2 both (-1, used by the dev panel, pauses both).
+        const clicks = () => values.windMode >= 1;
+        const autos = () => values.windMode === 0 || values.windMode === 2;
+        let scene = clearing;
+        let trees: Tree[] = [];
+        let smoke: Smoke[] = [];
+
+        inlineHeaderTrees({ west, east });
+        const draw = createLandscape(landscape);
+        document.documentElement.classList.add("winter-wind");
+
+        const back = document.createElement("canvas");
+        const front = document.createElement("canvas");
+        back.className = "wind-back";
+        front.className = "wind-front";
+        for (const c of [back, front]) c.setAttribute("aria-hidden", "true");
+        document.body.append(back, front);
+
+        const pixelSize = () =>
+            values.pixel || Math.max(2, Math.round((landscape.clientHeight || 152) / 76));
+        const wind = createWind({
+            back,
+            front,
+            trees: () => trees,
+            smoke: () => smoke,
+            values: () => values,
+            pixelSize,
+        });
+        // Wind starts only from the trees: invisible boxes hug the landscape trees and each
+        // group of title trees. Clicks in the sky do nothing.
+        const zones = [
+            document.createElement("div"),
+            document.createElement("div"),
+            document.createElement("div"),
+        ];
+        const groupOf = (t: Tree) =>
+            t.layer !== "hdr" ? 0 : t.el.ownerSVGElement?.classList.contains("west") ? 1 : 2;
+        function placeZones() {
+            const boxes = zones.map(() => ({
+                l: Infinity,
+                t: Infinity,
+                r: -Infinity,
+                b: -Infinity,
+            }));
+            for (const tree of trees) {
+                const rc = tree.el.getBoundingClientRect();
+                if (!rc.width || rc.right < 0 || rc.left > innerWidth) continue;
+                const box = boxes[groupOf(tree)];
+                box.l = Math.min(box.l, rc.left);
+                box.t = Math.min(box.t, rc.top);
+                box.r = Math.max(box.r, rc.right);
+                box.b = Math.max(box.b, rc.bottom);
+            }
+            zones.forEach((zone, i) => {
+                const { l, t, r, b } = boxes[i];
+                zone.hidden = !(r > l);
+                if (zone.hidden) return;
+                // Clamp to the screen so the box never adds a sideways scrollbar.
+                const left = Math.max(0, l - 4);
+                const right = Math.min(document.documentElement.clientWidth, r + 4);
+                Object.assign(zone.style, {
+                    left: `${left + scrollX}px`,
+                    top: `${t - 4 + scrollY}px`,
+                    width: `${right - left}px`,
+                    height: `${b - t + 8}px`,
+                });
+            });
+        }
+        for (const zone of zones) {
+            zone.className = "wind-zone";
+            zone.setAttribute("aria-hidden", "true");
+            zone.addEventListener("pointerdown", blow);
+            document.body.append(zone);
+        }
+        setInterval(placeZones, 1000); // layout shifts as fonts load and the countdown fills in
+
+        function rebuild(text = scene) {
+            scene = text;
+            draw(scene);
+            trees = collectTrees();
+            smoke = collectSmoke();
+            wind.resize();
+            placeZones();
+        }
+        rebuild();
+        let resizing: number | undefined;
+        addEventListener("resize", () => {
+            clearTimeout(resizing);
+            resizing = window.setTimeout(rebuild, 150);
+        });
+
+        // A click blows from the cursor, the way the mouse was moving (or toward the far side).
+        const moves: { x: number; t: number }[] = [];
+        addEventListener("pointermove", (e) => {
+            moves.push({ x: e.clientX, t: e.timeStamp });
+            while (moves.length && e.timeStamp - moves[0].t > 120) moves.shift();
+        });
+
+        function blow(e: PointerEvent) {
+            if (!clicks()) return;
+            const first = moves[0];
+            const vx =
+                first && e.timeStamp > first.t
+                    ? ((e.clientX - first.x) / (e.timeStamp - first.t)) * 1000
+                    : 0;
+            const dir = Math.abs(vx) > 150 ? Math.sign(vx) : e.clientX < innerWidth / 2 ? 1 : -1;
+            wind.gust(e.clientX, e.clientY, dir, values.clickDist);
+        }
+
+        // Automatic gusts come in from either edge, through the landscape or the header trees.
+        function autoGust() {
+            const dir = Math.random() < 0.5 ? 1 : -1;
+            const land = Math.random() < 0.7;
+            const band = (
+                land ? landscape! : document.querySelector("h1")!
+            ).getBoundingClientRect();
+            const y =
+                band.top +
+                band.height * (land ? 0.45 + Math.random() * 0.35 : 0.6 + Math.random() * 0.3);
+            wind.gust(dir > 0 ? -8 : innerWidth + 8, y, dir, values.autoDist);
+        }
+        (function loop() {
+            if (autos() && !document.hidden) autoGust();
+            setTimeout(loop, values.autoEvery * 1000 * (0.75 + Math.random() * 0.5));
+        })();
+        (function breezes() {
+            if (values.windMode >= 0 && !document.hidden) wind.breeze();
+            setTimeout(breezes, values.breezeEvery * 1000 * (0.6 + Math.random() * 0.8));
+        })();
+
+        // The dev animation panel tunes these live.
+        if (import.meta.env.DEV)
+            Object.assign(window, {
+                winterWind: {
+                    values,
+                    rebuild,
+                    gust: autoGust,
+                    breeze: wind.breeze,
+                    scene: () => scene,
+                },
+            });
+        dispatchEvent(new Event("winterwind:ready"));
+    }
+    start();
+</script>
+
+<style is:global>
+    /* sky < back trees < wind behind < title and front trees < wind in front */
+    .winter-wind main {
+        position: relative;
+        z-index: 2;
+    }
+    .land-back,
+    .land-front {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+    }
+    .land-back {
+        z-index: 0;
+    }
+    .land-front {
+        z-index: 2;
+    }
+    .wind-back,
+    .wind-front {
+        position: fixed;
+        left: 0;
+        top: 0;
+        pointer-events: none;
+        image-rendering: pixelated;
+    }
+    .wind-back {
+        z-index: 1;
+    }
+    .wind-zone {
+        position: absolute;
+        z-index: 4;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+    .wind-front {
+        z-index: 3;
+    }
+</style>

@@ -1,0 +1,13 @@
+---
+import Layout from "../layouts/Layout.astro";
+Astro.response.status = 404;
+---
+
+<Layout title="Not found">
+    <section class="section">
+        <h2>Page not found</h2>
+        <p class="bottom">
+            We couldn’t find this page. <a href="/projects">All projects →</a>
+        </p>
+    </section>
+</Layout>
