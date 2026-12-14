@@ -181,6 +181,7 @@ h2::after {
   text-decoration: none;
 }
 .sky,
+.sky::before,
 .sky::after {
   position: absolute;
   inset: 0;
@@ -200,15 +201,26 @@ h2::after {
   content: '';
   background: url('flakes.svg') top center / 640px 480px repeat;
 }
+/* Nearer flakes: bigger, brighter and faster, offset so the two tiles never line up */
+.sky::before {
+  content: '';
+  background: url('flakes-near.svg') 37% 0 / 640px 480px repeat;
+}
 .landscape {
   position: relative;
   pointer-events: none;
   background: url('clearing.svg') center bottom / auto 100% repeat-x;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .sky::after {
+  /* Both layers fall in the same 6px jumps (480px / 80 steps), like the pixel art:
+     far flakes at 14px/s, the bigger near flakes a little faster at 18px/s */
+  .sky::after,
+  .sky::before {
     inset: -480px 0 0;
-    animation: snowfall 40s linear infinite;
+    animation: snowfall 34.29s steps(80) infinite;
+  }
+  .sky::before {
+    animation-duration: 26.67s;
   }
   @keyframes snowfall {
     to {
