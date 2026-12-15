@@ -212,15 +212,15 @@ h2::after {
   background: url('clearing.svg') center bottom / auto 100% repeat-x;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Both layers fall in the same 6px jumps (480px / 80 steps), like the pixel art:
-     far flakes at 14px/s, the bigger near flakes a little faster at 18px/s */
+  /* Both layers fall in the same 4px jumps (480px / 120 steps), like the pixel art:
+     far flakes at 17px/s, the bigger near flakes faster at 31px/s */
   .sky::after,
   .sky::before {
     inset: -480px 0 0;
-    animation: snowfall 34.29s steps(80) infinite;
+    animation: snowfall 28.24s steps(120) infinite;
   }
   .sky::before {
-    animation-duration: 26.67s;
+    animation-duration: 15.48s;
   }
   @keyframes snowfall {
     to {
