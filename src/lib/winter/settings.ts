@@ -21,6 +21,7 @@ export const WIND: WindSettings = {
     frost: 33, // frost specks per ribbon
     depth: 1, // 1 lets ribbons pass behind the front trees
     pixel: 2, // CSS pixels per wind pixel (0 matches the landscape)
+    windFps: 15, // drawings per second, held in between like hand-drawn animation
     // How trees react when a ribbon touches them.
     hitRadius: 4, // pixels of reach around a tree
     stepMs: 90, // per one-pixel step
@@ -35,13 +36,13 @@ export const WIND: WindSettings = {
     gustMid: 0, // 1 lets visible gusts push the middle row too (front and header trees always)
     // Now and then a distant breeze ripples through part of the far forest.
     breezeEvery: 7, // seconds between distant breezes (±40%)
-    breezeWidth: 0.3, // how much of the screen width one crosses
+    breezeWidth: 0.65, // how much of the screen width one crosses
     breezeSpeed: 90, // px / s it travels (slower than a near gust)
-    breezeChance: 0.6, // share of the trees it crosses that stir
+    breezeChance: 0.55, // share of the trees it crosses that stir
     breezeSlow: 1.5, // far trees sway this much slower
     // A gust tears the chimney smoke apart and carries the puffs off.
     smokeScatter: 24, // pixels a puff at the top of the plume is carried downwind
-    smokeSpread: 4, // pixels of up-and-down tumble
-    smokeScatterMs: 1400, // time for a blown puff to thin out to nothing
-    smokeBits: 2, // single-pixel wisps that tear off each blown puff
+    smokeSpread: 2, // pixels of up-and-down tumble
+    smokeScatterMs: 1150, // time for a blown puff to thin out to nothing
+    smokeBits: 1, // single-pixel wisps that tear off each blown puff
 };

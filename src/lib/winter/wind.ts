@@ -82,6 +82,11 @@ export function createWind(opts: {
     let P = 2;
     let raf = 0;
     let last = performance.now() / 1000;
+    // The wind is drawn "on threes" like hand-drawn animation: it only changes
+    // `windFps` times a second (8 = every third frame at 24 fps), holding in between.
+    let lastFrame = -1;
+    const fps = () => opts.values().windFps || 60;
+    const heldClock = () => Math.floor((performance.now() / 1000) * fps()) / fps();
 
     function resize() {
         P = Math.max(1, opts.pixelSize());
@@ -122,7 +127,9 @@ export function createWind(opts: {
     // `reach` is how far the gust carries, as a fraction of the screen width.
     function gust(clientX: number, clientY: number, dir: number, reach: number) {
         const v = opts.values();
-        const now = performance.now() / 1000;
+        // Back-date by one drawing so the very next screen frame already shows wind.
+        const now = heldClock() - 1 / fps();
+        lastFrame = -1;
         const n = v.ribbons;
         for (let i = 0; i < n; i++) {
             const life = v.life * (0.85 + Math.random() * 0.3);
@@ -373,7 +380,10 @@ export function createWind(opts: {
     let measured = 0;
     function tick() {
         raf = requestAnimationFrame(tick);
-        const now = performance.now() / 1000;
+        const frame = Math.floor((performance.now() / 1000) * fps());
+        if (frame === lastFrame) return;
+        lastFrame = frame;
+        const now = frame / fps();
         // Layout can shift without a resize (fonts loading, the countdown appearing).
         if (now - measured > 1) {
             measured = now;
@@ -382,7 +392,7 @@ export function createWind(opts: {
         }
         reviveSmoke();
         moveBreezes(now, opts.values());
-        const dt = Math.min(0.05, now - last);
+        const dt = Math.min(0.25, now - last);
         last = now;
         const v = opts.values();
         const trees = opts.trees();
