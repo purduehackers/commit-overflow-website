@@ -1,0 +1,16 @@
+{
+	"name": "Commit Overflow",
+	"short_name": "Commits",
+	"description": "Purdue Hackers Winter Break Challenge",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#0d0d0d",
+	"theme_color": "#0d0d0d",
+	"icons": [
+		{
+			"src": "/favicon.png",
+			"sizes": "any",
+			"type": "image/png"
+		}
+	]
+}

@@ -1,0 +1,54 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Cards from "../components/Cards.astro";
+import { listings, limit, query } from "../lib/public";
+const search = Astro.url.searchParams.get("q")?.trim().slice(0, 100) ?? "";
+const alpha = Astro.url.searchParams.get("sort") === "name";
+const all = (await listings()).filter((p) =>
+    [p.title, "@" + p.handle, p.displayName, p.description]
+        .join(" ")
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+);
+if (alpha) all.sort((a, b) => a.title.localeCompare(b.title));
+const max = limit(Astro.url, 12);
+---
+
+<Layout title="Projects">
+    <div class="between section">
+        <div class="links">
+            <h2>Projects</h2>
+            <span class="muted">/</span>
+            <a class:list={{ white: !alpha }} href={query(Astro.url, { sort: null, limit: null })}>
+                Recently updated
+            </a>
+            <a class:list={{ white: alpha }} href={query(Astro.url, { sort: "name", limit: null })}>
+                A–Z
+            </a>
+        </div>
+        <form>
+            {alpha && <input type="hidden" name="sort" value="name" />}
+            <input
+                type="search"
+                name="q"
+                value={search}
+                aria-label="Find a project or person"
+                placeholder="/ Find a project or person"
+            />
+        </form>
+    </div>
+    <Cards items={all.slice(0, max)} />
+    {!all.length && (
+        <p class="emptyState">
+            {search ? "No matches." : "No projects yet."}{" "}
+            <a href={search ? "/projects" : "/how"}>
+                {search ? "Clear search" : "Start a project →"}
+            </a>
+        </p>
+    )}
+    {max < all.length && (
+        <a class="bottom" href={query(Astro.url, { limit: max + 12 })}>
+            More projects ↓
+        </a>
+    )}
+</Layout>

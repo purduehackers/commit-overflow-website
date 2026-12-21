@@ -11,6 +11,8 @@ export const teaserRoutes: AstroIntegration = {
                 ["/receipt/[...path]", "./teaser/legacy.ts"],
                 ["/pfp-generator", "./src/pages/pfp-generator.astro"],
                 ["/api/auth/[...all]", "./src/pages/api/auth/[...all].ts"],
+                // Wack Hacker syncs threads and answers /commit-overflow before the pages launch.
+                ["/api/discord", "./src/pages/api/discord.ts"],
             ]) {
                 injectRoute({ pattern, entrypoint });
             }

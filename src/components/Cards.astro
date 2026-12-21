@@ -1,0 +1,36 @@
+---
+import Avatar from "./Avatar.astro";
+import Cover from "./Cover.astro";
+import { plural } from "../lib/dates";
+import { projectHref, type Listing } from "../lib/public";
+interface Props {
+    items: Listing[];
+    day?: string;
+}
+const { items, day } = Astro.props;
+---
+
+<div class="cards">
+    {items.map((item) => (
+        <a class="card" href={projectHref(item.handle, day)}>
+            <Cover item={item} />
+            {day ? (
+                <div class="inline">
+                    <Avatar project={item} />
+                    <span>@{item.handle}</span>
+                    <span class="white">{item.title}</span>
+                </div>
+            ) : (
+                <div class="caption">
+                    {item.title}
+                    <div class="between muted">
+                        <span class="inline white">
+                            <Avatar project={item} size={20} />@{item.handle}
+                        </span>
+                        {plural(item.posts.length, "update")}
+                    </div>
+                </div>
+            )}
+        </a>
+    ))}
+</div>

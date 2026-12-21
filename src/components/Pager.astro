@@ -1,0 +1,31 @@
+---
+import { days, dateName } from "../lib/dates";
+import { query } from "../lib/public";
+interface Props {
+    counts: number[];
+    day: string | null;
+    reset: string;
+    anchor?: string;
+}
+const { counts, day, reset, anchor = "#feed" } = Astro.props;
+const index = day ? days.indexOf(day) : -1;
+const before = days.findLast((_, i) => i < index && counts[i] > 0);
+const after = days.find((_, i) => i > index && counts[i] > 0);
+const link = (date: string | null) => query(Astro.url, { day: date, limit: null }) + anchor;
+---
+
+{day && (
+    <div class="links">
+        {before && (
+            <a rel="prev" href={link(before)}>
+                ← {dateName(before)}
+            </a>
+        )}
+        {after && (
+            <a rel="next" href={link(after)}>
+                {dateName(after)} →
+            </a>
+        )}
+        <a href={link(null)}>{reset}</a>
+    </div>
+)}

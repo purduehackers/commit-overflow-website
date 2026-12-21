@@ -1,0 +1,52 @@
+---
+import { days, dateName, plural, today } from "../lib/dates";
+import { query } from "../lib/public";
+interface Props {
+    counts: number[];
+    selected?: string | null;
+    large?: boolean;
+    unit?: string;
+}
+const { counts, selected, large = false, unit = "update" } = Astro.props;
+const max = large ? Math.max(4, Math.ceil(Math.max(...counts) / 4) * 4) : Math.max(3, ...counts);
+const now = today();
+---
+
+<div class:list={["graph", { large }]} role="group" aria-label={unit + "s by day"}>
+    {large && (
+        <div class="axis">
+            {[4, 3, 2, 1, 0].map((n) => (
+                <span>{(n * max) / 4}</span>
+            ))}
+        </div>
+    )}
+    <div class="columns" style={{ "--day-count": days.length }}>
+        {days.map((day, i) => {
+            const n = counts[i],
+                future = day > now && !n;
+            const label = dateName(day) + " · " + (future ? "Upcoming" : plural(n, unit));
+            const href = n
+                ? query(Astro.url, { day, limit: null }) + (large ? "#activity" : "#feed")
+                : undefined;
+            return (
+                <a
+                    class:list={["column", { selected: day === selected, future, empty: !n }]}
+                    title={label}
+                    aria-label={label}
+                    aria-current={day === selected ? "date" : undefined}
+                    href={href}
+                >
+                    <div class="track">
+                        <span
+                            class="meter"
+                            style={
+                                n ? { height: (n / max) * 100 + "%", "--step": 100 / n + "%" } : {}
+                            }
+                        ></span>
+                    </div>
+                    <span class="digit">{day.slice(-2)}</span>
+                </a>
+            );
+        })}
+    </div>
+</div>

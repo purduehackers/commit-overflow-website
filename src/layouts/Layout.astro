@@ -1,0 +1,123 @@
+---
+import "../styles/global.css";
+import AuthActions from "../components/AuthActions.astro";
+import Filter from "../components/Filter.astro";
+import Avatar from "../components/Avatar.astro";
+import Wordmark from "../components/Wordmark.astro";
+import { days, today, START } from "../lib/dates";
+import { recap } from "../lib/dates";
+interface Props {
+    title: string;
+    home?: boolean;
+}
+const { title, home } = Astro.props;
+const logged = Astro.locals.user;
+const routes = [
+    ["/", "Community"],
+    ["/feed", "Feed"],
+    ["/projects", "Projects"],
+    ["/how", "How it works"],
+];
+const active = Astro.url.pathname;
+const mine = Astro.locals.project && active === "/@" + Astro.locals.project.handle;
+const seasonDays = days.filter((day) => day >= START);
+const index = seasonDays.indexOf(today());
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{title} · Commit Overflow</title>
+        <meta name="theme-color" content="#0d0d0d" />
+        <link rel="icon" href="/favicon.png" />
+        <link
+            rel="preload"
+            href="/fonts/FiraCode-Regular.ttf"
+            as="font"
+            type="font/ttf"
+            crossorigin
+        />
+        <meta
+            name="description"
+            content="Build one project over winter break with Purdue Hackers. Follow the daily updates from the community."
+        />
+    </head>
+    <body>
+        <Filter />
+        {home && (
+            <header class="mast">
+                <h1 class="sr">Commit Overflow</h1>
+                <div class="forest">
+                    <img alt="" width="176" height="178" src="/images/winter-left.svg" />
+                    <Wordmark />
+                    <img alt="" width="176" height="178" src="/images/winter-right.svg" />
+                </div>
+                <p class="muted">
+                    Purdue Hackers <span>/</span> Dec 21 – Jan 11 <span>/</span> Winter 2026–27{" "}
+                    <span>/</span>{" "}
+                    {index >= 0
+                        ? "Day " + (index + 1) + " of " + seasonDays.length
+                        : today() < START
+                          ? "Starts Dec 21"
+                          : "Season complete"}
+                </p>
+            </header>
+        )}
+        <nav class="between">
+            <div class="links">
+                {!home && (
+                    <a href="/" class="home-link">
+                        ▦ Commit Overflow
+                    </a>
+                )}
+                {routes
+                    .filter(([path]) => home || path !== "/")
+                    .map(([path, label]) =>
+                        active === path ? (
+                            <span aria-current="page">{label}</span>
+                        ) : (
+                            <a href={path}>{label}</a>
+                        ),
+                    )}
+            </div>
+            <div class="links">
+                <a href="/pfp-generator">PFP generator</a>
+                {logged ? (
+                    <>
+                        {active !== "/me" && !mine && (
+                            <a href="/me" class="inline">
+                                {Astro.locals.project && (
+                                    <Avatar project={Astro.locals.project} size={20} />
+                                )}
+                                My project
+                            </a>
+                        )}
+                        <button data-action="out">Sign out</button>
+                    </>
+                ) : (
+                    active !== "/me" && (
+                        <button data-action="in" class="solid">
+                            Sign in with ID
+                        </button>
+                    )
+                )}
+            </div>
+        </nav>
+        <p class="error" id="alert" role="alert" hidden></p>
+        {Astro.url.searchParams.has("authError") && (
+            <p class="error">ID could not sign you in. Please try again.</p>
+        )}
+        <main>
+            <slot />
+        </main>
+        <footer class="between">
+            <p>
+                Made with &lt;3 by <a href="https://purduehackers.com">Purdue Hackers</a>
+            </p>
+            <a href={recap}>2025 recap</a>
+        </footer>
+        <AuthActions />
+    </body>
+</html>
