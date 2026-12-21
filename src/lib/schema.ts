@@ -99,7 +99,13 @@ export const covers = sqliteTable("cover", {
     thread: byProject().primaryKey(),
     image: blob("image", { mode: "buffer" }).notNull(),
 });
-export type Attachment = { url: string; alt: string; type: "image" | "video" | "file" };
+// `source` is the Discord attachment ID once `url` points at the Blob copy.
+export type Attachment = {
+    url: string;
+    alt: string;
+    type: "image" | "video" | "file";
+    source?: string;
+};
 export const updates = sqliteTable(
     "post",
     {

@@ -19,7 +19,9 @@
     "dependencies": {
         "@astrojs/vercel": "^9.0.4",
         "@libsql/client": "0.18.0",
+        "@vercel/blob": "3.0.0",
         "@vercel/config": "^0.0.25",
+        "@vercel/functions": "^4.0.5",
         "astro": "^5.16.10",
         "better-auth": "1.7.30",
         "drizzle-orm": "0.45.4",

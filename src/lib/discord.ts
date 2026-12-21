@@ -5,6 +5,7 @@ import { database } from "./db";
 import { changedProfile, type DirectoryProfile } from "./identity";
 import { projects, updates, covers } from "./schema";
 import { SEASON, dayOf, days, BADGE, previewOwner } from "./dates";
+import { orphans, mirror, savedFiles, type Store, blobStore } from "./media";
 export const guild = "772576325897945119";
 export const forum = process.env.DISCORD_FORUM_ID || "1581759908079214844";
 export const discordUrl = (thread = forum, message?: string) =>
@@ -102,8 +103,29 @@ export function normalizedPosts(data: Snapshot) {
         }))
         .filter((p) => days.includes(p.day));
 }
+// Copy files on published posts to Blob, reusing copies this thread already has.
+export async function mirrorSnapshot(data: Snapshot, store: Store = blobStore) {
+    if (data.deleted) return { data, pending: Promise.resolve() };
+    const keep = new Set(normalizedPosts(data).map((p) => p.message));
+    const prior = await database()
+        .select({ attachments: updates.attachments })
+        .from(updates)
+        .where(eq(updates.thread, data.thread));
+    const copied = await mirror(
+        data.thread,
+        data.posts.filter((p) => keep.has(p.message)),
+        savedFiles(prior),
+        store,
+    );
+    return { data: { ...data, posts: copied.posts }, pending: copied.pending };
+}
 // A complete snapshot makes edits, unmarks, deletions and HTTP retries converge.
-export async function ingest(data: Snapshot, profile?: DirectoryProfile) {
+// `removed` receives Blob URLs that the committed snapshot no longer references.
+export async function ingest(
+    data: Snapshot,
+    profile?: DirectoryProfile,
+    removed?: (urls: string[]) => void,
+) {
     return database().transaction(async (tx) => {
         const prior = await tx.query.projects.findFirst({
             where: eq(projects.thread, data.thread),
@@ -121,6 +143,11 @@ export async function ingest(data: Snapshot, profile?: DirectoryProfile) {
         if (data.deleted) {
             // Preserve a tombstone, so retries cannot revive a thread or block a replacement.
             if (existing) {
+                const before = await tx
+                    .select({ attachments: updates.attachments })
+                    .from(updates)
+                    .where(eq(updates.thread, data.thread));
+                removed?.(orphans(before, []));
                 await tx.delete(updates).where(eq(updates.thread, data.thread));
                 await tx.delete(covers).where(eq(covers.thread, data.thread));
                 await tx
@@ -182,6 +209,11 @@ export async function ingest(data: Snapshot, profile?: DirectoryProfile) {
             })
             .where(eq(projects.thread, data.thread));
         const posts = normalizedPosts(data);
+        const before = await tx
+            .select({ attachments: updates.attachments })
+            .from(updates)
+            .where(eq(updates.thread, data.thread));
+        removed?.(orphans(before, posts));
         await tx.delete(updates).where(eq(updates.thread, data.thread));
         for (let i = 0; i < posts.length; i += 50)
             await tx.insert(updates).values(posts.slice(i, i + 50));
