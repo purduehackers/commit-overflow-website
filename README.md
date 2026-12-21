@@ -39,16 +39,13 @@ Tests use temporary databases, a local OpenID provider and fixtures. They make n
 3. Register both callbacks with ID. Add an exact callback for any authenticated staging origin as well.
    - `http://localhost:4321/api/auth/callback/purduehackers`
    - `https://commit.purduehackers.com/api/auth/callback/purduehackers`
-4. For a rehearsal, set `BETTER_AUTH_URL` to the stable Vercel branch URL, register its callback, and set `COMMIT_OVERFLOW_PREVIEW_OWNER` to the tester’s Discord ID on that branch only. This accepts early updates from that owner in preview. The pinned forum announcement is excluded everywhere.
-5. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
+4. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
 
 The footer and old archive URL lead to the [2025 recap](https://blog.purduehackers.com/posts/commit-overflow-2025). The old D1, Discord login and receipt code remains in Git history. This season has no checkpoint, visibility, or wrap-up flow.
 
-## PFP generator and countdown
+## PFP generator
 
-The community site and teaser share `/login`, `/pfp-generator`, Better Auth and the same ID callback. The generator looks up the signed-in member's Discord connection each time, even before they have a project. It Atkinson-dithers a 128×128 still in the project cover palette and enlarges it to 512×512 with hard edges, so each dot is a 4×4 block. It serves the result inline with private, no-store headers. It never changes the Discord account or stores the result.
-
-The live countdown is built directly from `main`. This branch defaults to the full site locally and on its Vercel preview. Run `bun run dev:teaser` or `bun run build:teaser` to check the countdown here. Production builds from a feature checkout also use the countdown and the route list in [teaser/routes.ts](teaser/routes.ts). When this branch is merged into `main` for launch, the normal Vercel production build will include the community routes. Both builds share ID and the database schema so existing production sessions carry over.
+The generator looks up the signed-in member's Discord connection each time, even before they have a project. It Atkinson-dithers a 128×128 still in the project cover palette and enlarges it to 512×512 with hard edges, so each dot is a 4×4 block. It serves the result inline with private, no-store headers. It never changes the Discord account or stores the result.
 
 Use `/pfp-generator?username=snowpal` to make a PNG for another Purdue Hackers Discord member. The link survives ID sign-in. Use the exact Discord username with or without `@`. The viewer needs a linked Discord account in the server. The other member needs no ID account or project. Omit `username` to use your own picture.
 

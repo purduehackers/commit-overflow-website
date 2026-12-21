@@ -7,16 +7,10 @@ export const BADGE = 10;
 export const ZONE = "America/Indiana/Indianapolis";
 // Opening day lasts until 6 am ET on Dec 22. Anything posted before then counts for Dec 21.
 export const FIRST_DAY_ENDS = Date.parse("2026-12-22T06:00:00-05:00");
-// Only the isolated rehearsal database can count updates before opening day.
-export const previewOwner =
-    process.env.VERCEL_ENV === "preview" ? process.env.COMMIT_OVERFLOW_PREVIEW_OWNER : undefined;
-export function activityDays(preview = false) {
-    const first = preview ? "2026-12-12" : START;
-    return Array.from({ length: (Date.parse(END) - Date.parse(first)) / 86400000 + 1 }, (_, i) =>
-        new Date(Date.parse(first) + 86400000 * i).toISOString().slice(0, 10),
-    );
-}
-export const days = activityDays(Boolean(previewOwner));
+export const days = Array.from(
+    { length: (Date.parse(END) - Date.parse(START)) / 86400000 + 1 },
+    (_, i) => new Date(Date.parse(START) + 86400000 * i).toISOString().slice(0, 10),
+);
 const dayFormatter = new Intl.DateTimeFormat("en-CA", {
     timeZone: ZONE,
     year: "numeric",
