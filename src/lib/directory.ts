@@ -89,7 +89,6 @@ export async function identityFor(userId: string) {
     return identity;
 }
 
-// The teaser runs before any projects exist. Resolve only the signed-in ID subject.
 export async function linkedDiscord(userId: string, lookup = directoryUser) {
     const identity = await identityFor(userId);
     if (!identity?.sub) throw new Error("Missing ID account");

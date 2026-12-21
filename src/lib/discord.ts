@@ -4,7 +4,7 @@ import { z } from "zod";
 import { database } from "./db";
 import { changedProfile, type DirectoryProfile } from "./identity";
 import { projects, updates, covers } from "./schema";
-import { SEASON, dayOf, days, BADGE, previewOwner } from "./dates";
+import { SEASON, dayOf, days, BADGE } from "./dates";
 import { orphans, mirror, savedFiles, type Store, blobStore } from "./media";
 export const guild = "772576325897945119";
 export const forum = process.env.DISCORD_FORUM_ID || "1581759908079214844";
@@ -47,7 +47,7 @@ export const snapshot = z.object({
     guild: z.literal(guild),
     forum: z.literal(forum),
     thread: snow.refine((id) => id !== announcementThread),
-    owner: snow.refine((id) => !previewOwner || id === previewOwner),
+    owner: snow,
     observed: z.number().int().positive(),
 
     avatarHash: z

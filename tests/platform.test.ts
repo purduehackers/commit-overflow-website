@@ -17,7 +17,7 @@ import {
     publicProgress,
     announcementThread,
 } from "../src/lib/discord";
-import { dayOf, days, dayStats, activityDays } from "../src/lib/dates";
+import { dayOf, days, dayStats } from "../src/lib/dates";
 import {
     changedProfile,
     directoryProfile,
@@ -28,13 +28,6 @@ import { listings, sample, coverUrl, previousProjectHref } from "../src/lib/publ
 import { saveProject } from "../src/lib/editor";
 import { agentCommunity, agentProfile, communityRequest, profileRequest } from "../src/lib/agent";
 import { account, user } from "../src/lib/schema";
-
-await test("only a rehearsal calendar includes pre-launch progress", () => {
-    const preview = activityDays(true);
-    assert(preview.includes("2026-12-13"));
-    assert(!activityDays().includes("2026-12-13"));
-    assert.deepEqual(preview.slice(-22), activityDays());
-});
 
 await test("6 am in Indianapolis distinguishes late nights from a new day", () => {
     assert.equal(dayOf(Date.parse("2027-01-01T10:59:59Z")), "2026-12-31");

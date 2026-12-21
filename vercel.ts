@@ -15,10 +15,6 @@ export const config: VercelConfig = {
             public: true,
             maxAge: "1day",
         }),
-        routes.cacheControl("/manifest.json", {
-            public: true,
-            maxAge: "1day",
-        }),
         routes.header("/(.*)", [
             { key: "X-Content-Type-Options", value: "nosniff" },
             { key: "X-Frame-Options", value: "DENY" },
