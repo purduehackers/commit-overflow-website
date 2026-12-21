@@ -102,7 +102,6 @@ const index = seasonDays.indexOf(today());
                     )}
             </div>
             <div class="links">
-                <a href="/pfp-generator">PFP generator</a>
                 {logged ? (
                     <>
                         {active !== "/me" && !mine && (
@@ -135,7 +134,10 @@ const index = seasonDays.indexOf(today());
             <p>
                 Made with &lt;3 by <a href="https://purduehackers.com">Purdue Hackers</a>
             </p>
-            <a href={recap}>2025 recap</a>
+            <div class="links">
+                <a href="/pfp-generator">PFP generator</a>
+                <a href={recap}>2025 recap</a>
+            </div>
         </footer>
         <AuthActions />
     </body>
