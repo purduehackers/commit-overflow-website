@@ -6,6 +6,8 @@ import Avatar from "../components/Avatar.astro";
 import Cover from "../components/Cover.astro";
 import Pager from "../components/Pager.astro";
 import { listings, previousProjectHref, query, limit } from "../lib/public";
+import { profileSummary } from "../lib/agent";
+import { cardAlt } from "../lib/og";
 import { days, activeDay, dateName, plural, BADGE, dayOf, today } from "../lib/dates";
 const handle = Astro.params.project ?? "";
 const [item] = handle.startsWith("@") ? await listings(handle.slice(1).toLowerCase()) : [];
@@ -23,9 +25,17 @@ const active = Math.max(
     days.filter((d) => d <= today()).length,
     days.indexOf(item.posts[0]?.day) + 1,
 );
+// The version changes with each new update, so link previews don't keep an old card.
+const preview = {
+    url: `/api/og/${item.handle}.png?v=${today()}-${item.posts.length}`,
+    alt: cardAlt(profileSummary(item)),
+};
+const summary =
+    item.description.replace(/\s+/g, " ").trim().slice(0, 200) ||
+    `@${item.handle}'s Commit Overflow project. ${plural(item.stats.total, "day")} building.`;
 ---
 
-<Layout title={item.title + " by @" + item.handle}>
+<Layout title={item.title + " by @" + item.handle} description={summary} image={preview}>
     {day && (
         <div class="section">
             <a href={"/?day=" + day + "#activity"}>← Community on {dateName(day)}</a>

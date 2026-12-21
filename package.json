@@ -19,6 +19,7 @@
     "dependencies": {
         "@astrojs/vercel": "^9.0.4",
         "@libsql/client": "0.18.0",
+        "@resvg/resvg-js": "^2.6.2",
         "@vercel/blob": "3.0.0",
         "@vercel/config": "^0.0.25",
         "@vercel/functions": "^4.0.5",
