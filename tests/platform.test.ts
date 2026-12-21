@@ -26,6 +26,7 @@ import {
 } from "../src/lib/identity";
 import { listings, sample, coverUrl, previousProjectHref } from "../src/lib/public";
 import { saveProject } from "../src/lib/editor";
+import { agentCommunity, agentProfile, communityRequest, profileRequest } from "../src/lib/agent";
 import { account, user } from "../src/lib/schema";
 
 await test("only a rehearsal calendar includes pre-launch progress", () => {
@@ -153,6 +154,32 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         updates: 1,
         goal: 10,
     });
+    const card = await agentProfile(owner);
+    assert(card);
+    assert.equal(card.handle, "tester");
+    assert.equal(card.page, "https://commit.purduehackers.com/@tester");
+    assert.equal(card.avatar, "https://commit.purduehackers.com/api/avatar/tester.png");
+    assert.equal(card.cover, post.attachments[0].url);
+    assert.equal(card.coverDithered, false);
+    assert.equal(card.updates, 1);
+    assert.equal(card.activity.length, days.length);
+    assert.deepEqual(card.activity[0], { day: days[0], updates: 1 });
+    assert.deepEqual(card.recent[0], {
+        message: post.message,
+        day: days[0],
+        posted: post.posted,
+        content: "It draws!",
+        link: `https://discord.com/channels/${guild}/${thread}/${post.message}`,
+        attachments: 1,
+        image: post.attachments[0].url,
+    });
+    assert.equal(await agentProfile("800000000000000009"), null);
+    const community = await agentCommunity();
+    assert.equal(community.projects, 1);
+    assert.equal(community.builderDays, 1);
+    assert.equal(community.updates, 1);
+    assert.equal(community.badges, 0);
+    assert.deepEqual(community.activity[0], { day: days[0], builders: 1, updates: 1 });
     const [listing] = await listings();
     assert.equal(coverUrl(listing), post.attachments[0].url);
     assert.equal(listing.counts[0], 1);
@@ -288,6 +315,18 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         "ok",
     );
     assert.equal((await ingest(frame)).state, "stale");
+});
+
+await test("agent reads accept only a strict profile or community action", () => {
+    assert(profileRequest.safeParse({ action: "profile", owner: "800000000000000001" }).success);
+    assert(!profileRequest.safeParse({ action: "profile", owner: "me" }).success);
+    assert(
+        !profileRequest.safeParse({ action: "profile", owner: "800000000000000001", x: 1 }).success,
+    );
+    assert(communityRequest.safeParse({ action: "community" }).success);
+    assert(
+        !communityRequest.safeParse({ action: "community", owner: "800000000000000001" }).success,
+    );
 });
 
 await test("Directory identity requires a linked, active member and uses their ID handle", () => {
