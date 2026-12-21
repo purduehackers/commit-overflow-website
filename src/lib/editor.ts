@@ -4,6 +4,7 @@ import type { Match } from "./identity";
 import { database } from "./db";
 import { projects, covers, updates, type Post } from "./schema";
 import { makeCover, MAX_BYTES } from "./cover";
+import { fromDiscord, stored } from "./media";
 
 const projectFields = z.object({
     title: z.string().trim().min(1).max(100),
@@ -29,11 +30,7 @@ export function threadImages(posts: Post[]) {
 async function fromThread(thread: string, key: string) {
     const posts = await database().select().from(updates).where(eq(updates.thread, thread));
     const file = threadImages(posts).find((f) => f.key === key);
-    if (
-        !file ||
-        !/^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\//.test(file.url)
-    )
-        throw new Error("Unknown image");
+    if (!file || !(stored(file.url) || fromDiscord(file.url))) throw new Error("Unknown image");
     const res = await fetch(file.url, { redirect: "error", signal: AbortSignal.timeout(8000) });
     if (!res.ok || !res.body || Number(res.headers.get("content-length")) > MAX_BYTES)
         throw new Error("Image unavailable");

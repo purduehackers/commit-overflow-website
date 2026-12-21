@@ -1,6 +1,15 @@
 import type { APIRoute } from "astro";
-import { snapshot, ingest, validSignature, viewRequest, publicProgress } from "../../lib/discord";
+import { waitUntil } from "@vercel/functions";
+import {
+    snapshot,
+    ingest,
+    validSignature,
+    viewRequest,
+    publicProgress,
+    mirrorSnapshot,
+} from "../../lib/discord";
 import { profileForDiscord } from "../../lib/identity";
+import { blobStore } from "../../lib/media";
 export const POST: APIRoute = async ({ request }) => {
     const key = process.env.COMMIT_OVERFLOW_SECRET;
     if (!key) return new Response(null, { status: 503 });
@@ -21,8 +30,21 @@ export const POST: APIRoute = async ({ request }) => {
     if (!parsed.success || parsed.data.observed > Date.now() + 300000)
         return new Response(null, { status: 400 });
     // Keep existing identities and accept progress during a Directory outage.
-    const profile = parsed.data.deleted
-        ? undefined
-        : await profileForDiscord(parsed.data.owner).catch(() => undefined);
-    return Response.json(await ingest(parsed.data, profile));
+    const [profile, { data, pending }] = await Promise.all([
+        parsed.data.deleted
+            ? undefined
+            : profileForDiscord(parsed.data.owner).catch(() => undefined),
+        mirrorSnapshot(parsed.data),
+    ]);
+    const removed: string[] = [];
+    const result = await ingest(data, profile, (urls) => removed.push(...urls));
+    const cleanup =
+        result.state === "ok" && removed.length
+            ? blobStore.remove(removed).catch((cause: unknown) => {
+                  console.warn("Could not delete removed attachments", cause);
+              })
+            : undefined;
+    // Let slow copies finish, so the next sync can reuse them.
+    waitUntil(Promise.all([pending, cleanup]));
+    return Response.json(result);
 };
