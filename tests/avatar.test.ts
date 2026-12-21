@@ -75,7 +75,33 @@ await test("the PFP uses a static Discord frame and Atkinson-dithers it in 4×4 
     const mid = new Set<number>();
     for (let y = 16; y < 112; y += 4) for (let x = 0; x < 512; x += 4) mid.add(color(x, y));
     assert.deepEqual(mid, new Set([palette[2], palette[3]]));
+});
+
+await test("covers use the same Atkinson palette as the PFP generator", async () => {
+    const source = Buffer.alloc(520 * 274);
+    for (let y = 0; y < 274; y++) {
+        source.fill([204, 53, 0, 255][Math.min(3, Math.floor(y / 68))], y * 520, (y + 1) * 520);
+    }
+    const input = await sharp(source, { raw: { width: 520, height: 274, channels: 1 } })
+        .png()
+        .toBuffer();
     const cover = await makeCover(input);
-    const meta = await sharp(cover).metadata();
-    assert.deepEqual([meta.width, meta.height], [520, 274]);
+    const { data, info } = await sharp(cover)
+        .removeAlpha()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+    assert.deepEqual([info.width, info.height, info.channels], [520, 274, 3]);
+    assert.equal((await sharp(cover).metadata()).format, "png");
+    const palette = [0x0d0d0d, 0x205c34, 0x46bd66, 0xa4ffbb];
+    const color = (x: number, y: number) => data.readUIntBE((y * 520 + x) * 3, 3);
+    for (let y = 0; y < 274; y++)
+        for (let x = 0; x < 520; x++) assert.ok(palette.includes(color(x, y)));
+    // Solid black and white stay solid; mid gray dithers between neighboring steps.
+    for (let x = 0; x < 520; x++) {
+        assert.equal(color(x, 160), palette[0]);
+        assert.equal(color(x, 240), palette[3]);
+    }
+    const mid = new Set<number>();
+    for (let y = 8; y < 52; y++) for (let x = 0; x < 520; x++) mid.add(color(x, y));
+    assert.deepEqual(mid, new Set([palette[2], palette[3]]));
 });

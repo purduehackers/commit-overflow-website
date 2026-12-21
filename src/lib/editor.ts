@@ -1,4 +1,4 @@
-import { and, eq, or, isNull } from "drizzle-orm";
+import { and, desc, eq, or, isNull } from "drizzle-orm";
 import { z } from "zod";
 import type { Match } from "./identity";
 import { database } from "./db";
@@ -26,22 +26,39 @@ export function threadImages(posts: Post[]) {
     );
 }
 
-// A form can reference an attachment on this project, never supply a fetch URL.
-async function fromThread(thread: string, key: string) {
-    const posts = await database().select().from(updates).where(eq(updates.thread, thread));
-    const file = threadImages(posts).find((f) => f.key === key);
-    if (!file || !(stored(file.url) || fromDiscord(file.url))) throw new Error("Unknown image");
-    const res = await fetch(file.url, { redirect: "error", signal: AbortSignal.timeout(8000) });
-    if (!res.ok || !res.body || Number(res.headers.get("content-length")) > MAX_BYTES)
+export async function readImage(url: string, maxBytes = MAX_BYTES) {
+    if (!(stored(url) || fromDiscord(url))) throw new Error("Unknown image");
+    const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(8000) });
+    if (!res.ok || !res.body || Number(res.headers.get("content-length")) > maxBytes)
         throw new Error("Image unavailable");
     let size = 0;
     const chunks: Uint8Array[] = [];
     for await (const chunk of res.body) {
         size += chunk.length;
-        if (size > MAX_BYTES) throw new Error("Image too large");
+        if (size > maxBytes) throw new Error("Image too large");
         chunks.push(chunk);
     }
     return Buffer.concat(chunks);
+}
+
+// A form can reference an attachment on this project, never supply a fetch URL.
+async function fromThread(thread: string, key: string) {
+    const posts = await database().select().from(updates).where(eq(updates.thread, thread));
+    const file = threadImages(posts).find((f) => f.key === key);
+    if (!file) throw new Error("Unknown image");
+    return readImage(file.url);
+}
+
+export async function defaultCover(thread: string) {
+    const posts = await database()
+        .select()
+        .from(updates)
+        .where(eq(updates.thread, thread))
+        .orderBy(desc(updates.posted), desc(updates.message));
+    const file = threadImages(posts)[0];
+    if (!file) return undefined;
+    // Discord photos can exceed the 4 MB upload cap. Dithering still shrinks them to 520×274.
+    return makeCover(await readImage(file.url, 12_000_000), 12_000_000);
 }
 
 export async function saveProject(match: Extract<Match, { state: "linked" }>, form: FormData) {
