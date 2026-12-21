@@ -23,6 +23,6 @@ export default defineConfig({
                 deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.local/**", "**/*.db*"],
             },
         },
-        ssr: { external: ["sharp", "@libsql/client"] },
+        ssr: { external: ["sharp", "@libsql/client", "@resvg/resvg-js"] },
     },
 });

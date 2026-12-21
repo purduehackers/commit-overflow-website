@@ -9,8 +9,22 @@ import { recap } from "../lib/dates";
 interface Props {
     title: string;
     home?: boolean;
+    description?: string;
+    // Link preview image. Defaults to the season artwork.
+    image?: { url: string; alt: string };
 }
-const { title, home } = Astro.props;
+const {
+    title,
+    home,
+    description = "Build one project over winter break with Purdue Hackers. Follow the daily updates from the community.",
+    image = {
+        url: "/winter.png",
+        alt: "Commit Overflow in block letters between two snowy groves of pixel trees.",
+    },
+} = Astro.props;
+const site = Astro.site ?? Astro.url;
+const pageUrl = new URL(Astro.url.pathname, site).href;
+const imageUrl = new URL(image.url, site).href;
 const logged = Astro.locals.user;
 const routes = [
     ["/", "Community"],
@@ -39,10 +53,15 @@ const index = seasonDays.indexOf(today());
             type="font/ttf"
             crossorigin
         />
-        <meta
-            name="description"
-            content="Build one project over winter break with Purdue Hackers. Follow the daily updates from the community."
-        />
+        <meta name="description" content={description} />
+        <meta property="og:site_name" content="Commit Overflow" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={pageUrl} />
+        <meta property="og:image" content={imageUrl} />
+        <meta property="og:image:alt" content={image.alt} />
+        <meta name="twitter:card" content="summary_large_image" />
     </head>
     <body>
         <Filter />
