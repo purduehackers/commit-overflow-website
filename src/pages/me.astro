@@ -180,19 +180,102 @@ const images = threadImages(item?.posts ?? []);
         const picker = form.querySelector<HTMLElement>("#picker")!;
         const browse = form.querySelector<HTMLButtonElement>("#browse");
         let objectURL = "";
+        const palette = [
+            [13, 13, 13],
+            [32, 92, 52],
+            [70, 189, 102],
+            [164, 255, 187],
+        ];
+        function atkinsonCover(source: HTMLImageElement) {
+            const width = 520,
+                height = 274;
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d")!;
+            const scale = Math.max(width / source.naturalWidth, height / source.naturalHeight);
+            const dw = source.naturalWidth * scale,
+                dh = source.naturalHeight * scale;
+            ctx.fillStyle = "#0d0d0d";
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(source, (width - dw) / 2, (height - dh) / 2, dw, dh);
+            const pixels = ctx.getImageData(0, 0, width, height);
+            const gray = new Float32Array(width * height);
+            let min = 255,
+                max = 0;
+            for (let i = 0; i < gray.length; i++) {
+                const p = i * 4;
+                const value =
+                    0.2126 * pixels.data[p] +
+                    0.7152 * pixels.data[p + 1] +
+                    0.0722 * pixels.data[p + 2];
+                gray[i] = value;
+                if (value < min) min = value;
+                if (value > max) max = value;
+            }
+            const span = max - min || 1;
+            for (let i = 0; i < gray.length; i++) gray[i] = (gray[i] - min) / span;
+            const spread = (x: number, y: number, error: number) => {
+                if (x >= 0 && x < width && y < height) gray[y * width + x] += error;
+            };
+            for (let y = 0; y < height; y++) {
+                for (let x = 0; x < width; x++) {
+                    const i = y * width + x;
+                    const value = gray[i];
+                    const index = Math.min(3, Math.max(0, Math.round(value * 3)));
+                    const color = palette[index];
+                    pixels.data[i * 4] = color[0];
+                    pixels.data[i * 4 + 1] = color[1];
+                    pixels.data[i * 4 + 2] = color[2];
+                    pixels.data[i * 4 + 3] = 255;
+                    const error = (value - index / 3) / 8;
+                    spread(x + 1, y, error);
+                    spread(x + 2, y, error);
+                    spread(x - 1, y + 1, error);
+                    spread(x, y + 1, error);
+                    spread(x + 1, y + 1, error);
+                    spread(x, y + 2, error);
+                }
+            }
+            ctx.putImageData(pixels, 0, 0);
+            return canvas.toDataURL("image/png");
+        }
+        function show(src: string) {
+            image.src = src;
+            image.hidden = false;
+            form!.querySelector<HTMLButtonElement>("#clear")!.hidden = false;
+            box.querySelector<HTMLElement>(".blank")!.hidden = true;
+        }
         function preview(src: string, kind: string) {
             if (objectURL) URL.revokeObjectURL(objectURL);
             choice.value = kind;
             if (kind !== "upload") upload.value = "";
-            box.classList.toggle("dither", !!src);
-            if (src) image.src = src;
-            else image.removeAttribute("src");
-            image.hidden = !src;
-            form!.querySelector<HTMLButtonElement>("#clear")!.hidden = !src;
-            box.querySelector<HTMLElement>(".blank")!.hidden = !!src;
+            box.classList.remove("dither");
             picker
                 .querySelectorAll("button")
                 .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.index === kind)));
+            if (!src) {
+                image.removeAttribute("src");
+                image.hidden = true;
+                form!.querySelector<HTMLButtonElement>("#clear")!.hidden = true;
+                box.querySelector<HTMLElement>(".blank")!.hidden = false;
+                return;
+            }
+            const probe = new Image();
+            probe.crossOrigin = "anonymous";
+            probe.onload = () => {
+                try {
+                    show(atkinsonCover(probe));
+                } catch {
+                    box.classList.add("dither");
+                    show(src);
+                }
+            };
+            probe.onerror = () => {
+                box.classList.add("dither");
+                show(src);
+            };
+            probe.src = src;
         }
         form.querySelector<HTMLButtonElement>("#pick")!.onclick = () => upload.click();
         upload.onchange = () => {

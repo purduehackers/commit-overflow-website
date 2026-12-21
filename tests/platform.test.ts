@@ -155,8 +155,8 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     assert.equal(card.handle, "tester");
     assert.equal(card.page, "https://commit.purduehackers.com/@tester");
     assert.equal(card.avatar, "https://commit.purduehackers.com/api/avatar/tester.png");
-    assert.equal(card.cover, post.attachments[0].url);
-    assert.equal(card.coverDithered, false);
+    assert.match(card.cover!, /^https:\/\/commit\.purduehackers\.com\/api\/cover\/tester\?v=\d+$/);
+    assert.equal(card.coverDithered, true);
     assert.equal(card.updates, 1);
     assert.equal(card.activity.length, days.length);
     assert.deepEqual(card.activity[0], { day: days[0], updates: 1 });
@@ -177,7 +177,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     assert.equal(community.badges, 0);
     assert.deepEqual(community.activity[0], { day: days[0], builders: 1, updates: 1 });
     const [listing] = await listings();
-    assert.equal(coverUrl(listing), post.attachments[0].url);
+    assert.equal(coverUrl(listing), "/api/cover/tester?v=" + listing.latest);
     assert.equal(listing.counts[0], 1);
     assert.equal(listing.avatarHash, frame.avatarHash);
     assert.equal(listing.displayName, "Taylor");

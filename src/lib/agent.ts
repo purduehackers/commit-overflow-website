@@ -30,8 +30,8 @@ export function profileSummary(item: Listing, now = today()) {
         threadUrl: discordUrl(item.thread),
         avatar: SITE + "/api/avatar/" + encodeURIComponent(item.handle) + ".png",
         cover: absolute(coverUrl(item)),
-        // Uploaded covers are dithered on the site. A first image is the raw attachment.
-        coverDithered: item.coverVersion > 0,
+        // Covers are Atkinson-dithered on the site, including the default first image.
+        coverDithered: !!coverUrl(item),
         created: item.created,
         start: START,
         end: END,
