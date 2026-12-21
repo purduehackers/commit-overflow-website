@@ -5,8 +5,8 @@ export const END = "2027-01-11";
 export const GOAL = 1000;
 export const BADGE = 10;
 export const ZONE = "America/Indiana/Indianapolis";
-// The countdown opens the season at midnight, before opening day's 6 am boundary.
-export const LAUNCH = Date.parse("2026-12-21T00:00:00-05:00");
+// Opening day lasts until 6 am ET on Dec 22. Anything posted before then counts for Dec 21.
+export const FIRST_DAY_ENDS = Date.parse("2026-12-22T06:00:00-05:00");
 // Only the isolated rehearsal database can count updates before opening day.
 export const previewOwner =
     process.env.VERCEL_ENV === "preview" ? process.env.COMMIT_OVERFLOW_PREVIEW_OWNER : undefined;
@@ -32,7 +32,7 @@ export function dayOf(timestamp: number) {
     const day = new Date(Date.UTC(+p.year, +p.month - 1, +p.day - (+p.hour < 6 ? 1 : 0)))
         .toISOString()
         .slice(0, 10);
-    return timestamp >= LAUNCH && day < START ? START : day;
+    return day < START && timestamp < FIRST_DAY_ENDS ? START : day;
 }
 export const today = () => dayOf(Date.now());
 export const dateName = (day: string) =>

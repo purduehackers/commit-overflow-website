@@ -39,10 +39,13 @@ await test("only a rehearsal calendar includes pre-launch progress", () => {
 await test("6 am in Indianapolis distinguishes late nights from a new day", () => {
     assert.equal(dayOf(Date.parse("2027-01-01T10:59:59Z")), "2026-12-31");
     assert.equal(dayOf(Date.parse("2027-01-01T11:00:00Z")), "2027-01-01");
-    // Updates after the midnight launch count for opening day, not the day before.
-    assert.equal(dayOf(Date.parse("2026-12-21T04:59:59Z")), "2026-12-20");
+    // Anything posted before opening day ends counts for Dec 21, including the hour before midnight.
+    assert.equal(dayOf(Date.parse("2026-12-21T03:00:00Z")), "2026-12-21");
+    assert.equal(dayOf(Date.parse("2026-12-21T04:59:59Z")), "2026-12-21");
     assert.equal(dayOf(Date.parse("2026-12-21T05:00:00Z")), "2026-12-21");
     assert.equal(dayOf(Date.parse("2026-12-21T10:59:59Z")), "2026-12-21");
+    assert.equal(dayOf(Date.parse("2026-12-22T10:59:59Z")), "2026-12-21");
+    assert.equal(dayOf(Date.parse("2026-12-22T11:00:00Z")), "2026-12-22");
     assert.equal(days.length, 22);
     assert.deepEqual(dayStats([days[0], days[0], days[1], days[3]], days[4]), {
         total: 3,
@@ -115,7 +118,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
             post,
             { ...post, message: thread },
             { ...post, author: "800000000000000002" },
-            { ...post, posted: Date.parse("2026-12-21T04:59:59Z") },
+            { ...post, posted: Date.parse("2027-01-12T11:00:00Z") },
         ],
     });
     assert(!snapshot.safeParse({ ...frame, avatarHash: "../x" }).success);

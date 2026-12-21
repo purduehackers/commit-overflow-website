@@ -132,10 +132,10 @@ await test("resyncs store Blob URLs and report files removed from the feed", asy
         const result = await ingest(mirrored.data, undefined, (urls) => removed.push(...urls));
         return { result, removed };
     };
-    // A pre-launch post is never copied.
+    // A post after the season ends is never copied.
     const early = {
         ...post("900000000000000007", "900000000000000027"),
-        posted: Date.parse("2026-12-21T04:00:00Z"),
+        posted: Date.parse("2027-01-12T11:00:00Z"),
     };
     const first = await sync(
         frame(created + 2000, [
