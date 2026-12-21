@@ -90,11 +90,13 @@ export function sample<T extends { thread: string; posts: Pick<Post, "day">[] }>
 export const projectHref = (handle: string, day?: string | null) =>
     "/@" + encodeURIComponent(handle) + (day ? "?day=" + day : "");
 export const coverUrl = (item: Listing) =>
-    item.coverVersion > 0
-        ? "/api/cover/" + item.handle + "?v=" + item.coverVersion
-        : item.coverVersion === -1
-          ? undefined
-          : item.firstImage;
+    item.coverVersion === -1
+        ? undefined
+        : item.coverVersion > 0
+          ? "/api/cover/" + item.handle + "?v=" + item.coverVersion
+          : item.firstImage
+            ? "/api/cover/" + item.handle + "?v=" + item.latest
+            : undefined;
 export function query(url: URL, changes: Record<string, string | number | null>) {
     const next = new URL(url);
     for (const [k, v] of Object.entries(changes)) {
