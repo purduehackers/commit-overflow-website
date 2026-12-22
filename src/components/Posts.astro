@@ -2,6 +2,7 @@
 import Avatar from "./Avatar.astro";
 import { dateName, plural, timeName } from "../lib/dates";
 import { discordUrl } from "../lib/discord";
+import { renderDiscordMarkdown } from "../lib/markdown";
 import { projectHref, type Listing } from "../lib/public";
 import type { Post } from "../lib/schema";
 interface Props {
@@ -34,17 +35,7 @@ const { entries, filtered, community } = Astro.props;
                 </header>
                 <div class="postBody">
                     {post.content && (
-                        <p>
-                            {post.content.split(/(https?:\/\/[^\s\x3c\x3e]+)/gi).map((part) =>
-                                /^https?:\/\//i.test(part) ? (
-                                    <a href={part} rel="ugc noreferrer">
-                                        {part}
-                                    </a>
-                                ) : (
-                                    part
-                                ),
-                            )}
-                        </p>
+                        <div class="postContent" set:html={renderDiscordMarkdown(post.content)} />
                     )}
                     {post.attachments.length > 0 && (
                         <div class="media">
