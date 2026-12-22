@@ -24,6 +24,7 @@
         "astro": "^5.16.10",
         "better-auth": "1.7.30",
         "drizzle-orm": "0.45.4",
+        "markdown-it": "^15.2.0",
         "sharp": "^0.34.5",
         "zod": "4"
     },
