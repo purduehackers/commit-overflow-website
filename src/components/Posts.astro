@@ -70,3 +70,45 @@ const { entries, filtered, community } = Astro.props;
         );
     })}
 </div>
+
+<style>
+    .postContent {
+        display: grid;
+        gap: 8px;
+        max-width: 760px;
+        min-width: 0;
+    }
+    .postContent :global(:is(h1, h2, h3, h4, h5, h6)) {
+        font: inherit;
+        margin: 0;
+        font-weight: 700;
+        text-transform: none;
+    }
+    .postContent :global(h1:before) {
+        content: "# ";
+        color: var(--muted);
+    }
+    .postContent :global(h2:before) {
+        content: "## ";
+        color: var(--muted);
+    }
+    .postContent :global(h3:before) {
+        content: "### ";
+        color: var(--muted);
+    }
+    .postContent :global(pre) {
+        border: 1px solid var(--line);
+        padding: 10px 12px;
+        overflow-x: auto;
+    }
+    .postContent :global(blockquote) {
+        margin: 0;
+        padding-left: 12px;
+        border-left: 2px solid var(--line);
+        color: var(--muted);
+    }
+    .postContent :global(:is(ul, ol)) {
+        margin: 0;
+        padding-left: 20px;
+    }
+</style>

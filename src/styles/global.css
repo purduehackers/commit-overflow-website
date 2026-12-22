@@ -444,8 +444,7 @@ footer {
 .introBlock h1 {
     margin-bottom: 6px;
 }
-.pre,
-.postBody > p {
+.pre {
     white-space: pre-wrap;
 }
 dl {
@@ -508,9 +507,6 @@ dl {
     left: 32px;
     top: 0;
     color: var(--muted);
-}
-.postBody > p {
-    max-width: 760px;
 }
 .media {
     display: flex;
