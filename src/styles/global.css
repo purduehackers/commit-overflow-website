@@ -568,6 +568,29 @@ dl {
 .discord-channel::before {
     content: "#";
 }
+.markdown .github-commit {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3ch;
+    max-width: 100%;
+}
+.markdown .github-repo {
+    font-weight: 500;
+}
+.markdown .github-sha {
+    opacity: 0.7;
+}
+.markdown .github-sha::before {
+    content: "@";
+}
+.markdown .github-file::before {
+    content: "/";
+    opacity: 0.7;
+    margin-inline-end: 0.25em;
+}
+.markdown .github-num {
+    opacity: 0.8;
+}
 .markdown .discord-emoji {
     display: inline-block;
     height: 1.4em;

@@ -54,3 +54,31 @@ await test("untrusted content cannot introduce HTML, CSS, unsafe links or images
     assert.doesNotMatch(html, /<script|<img|<b>|style=|javascript:|example.org|onerror/);
     assert.match(html, /&#x3C;b>name/);
 });
+
+await test("bare Git links keep destinations and abbreviate revisions", async () => {
+    const repo = "https://github.com/ph/site";
+    const sha = "2009ca486d57080483ae19c3691afb5f14268544";
+    for (const [suffix, fragment] of [
+        ["", 'github-repo">ph/site'],
+        ["/commit/" + sha, 'github-sha">2009ca4<'],
+        ["/compare/" + sha + "...main", 'github-sha">2009ca4...main<'],
+        ["/compare/v1..v2", 'github-sha">v1..v2<'],
+        ["/issues/24", 'github-num">#24<'],
+        ["/pull/7", 'github-num">#7<'],
+        [
+            "/blob/" + sha + "/src/app.ts",
+            'github-file">src/app.ts</span><span class="github-sha">2009ca4<',
+        ],
+        ["/tree/main/src", 'github-file">src<'],
+    ]) {
+        const url = repo + suffix;
+        const html = await render(url);
+        assert.ok(html.includes(`href="${url}" class="github-commit" rel="ugc noreferrer"`), html);
+        assert.ok(html.includes(fragment), html);
+    }
+    assert.match(await render("https://git.example.org/ph/site"), /git\.example\.org:ph\/site/);
+    assert.doesNotMatch(
+        await render(`[site](${repo}) \`${repo}\` https://example.org/docs`),
+        /github-commit/,
+    );
+});
