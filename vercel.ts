@@ -5,6 +5,8 @@ export const config: VercelConfig = {
     cleanUrls: true,
     trailingSlash: false,
 
+    buildCommand: "bun run build && bun run db:migrate",
+
     headers: [
         routes.cacheControl("/_astro/(.*)", {
             public: true,
