@@ -76,9 +76,10 @@ await test("bare Git links keep destinations and abbreviate revisions", async ()
         assert.ok(html.includes(`href="${url}" class="github-commit" rel="ugc noreferrer"`), html);
         assert.ok(html.includes(fragment), html);
     }
-    assert.match(await render("https://git.example.org/ph/site"), /git\.example\.org:ph\/site/);
+    assert.match(await render("https://codeberg.org/ph/site"), /codeberg\.org:ph\/site/);
+    assert.match(await render("https://git.kasad.com/ph/site"), /git\.kasad\.com:ph\/site/);
     assert.doesNotMatch(
-        await render(`[site](${repo}) \`${repo}\` https://example.org/docs`),
+        await render(`[site](${repo}) \`${repo}\` https://example.org/docs/page https://docs.example.org/ph/site`),
         /github-commit/,
     );
 });

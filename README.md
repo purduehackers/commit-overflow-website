@@ -68,3 +68,5 @@ with `@purduehackers/discord-markdown-utils` and sanitize the HTML with
 `rehype-sanitize`. Timestamps use Indianapolis time. Custom emoji load from
 Discord's CDN. Markdown images display alt text and attachments render separately.
 The website needs no Discord credentials or API calls for rendering.
+
+The `rehypeGitLinks` plugin formats bare Git URLs before sanitization.

@@ -17,7 +17,7 @@
     "dependencies": {
         "@astrojs/vercel": "^9.0.4",
         "@libsql/client": "0.18.0",
-        "@purduehackers/discord-markdown-utils": "^0.0.4",
+        "@purduehackers/discord-markdown-utils": "^0.0.5",
         "@resvg/resvg-js": "^2.6.2",
         "@types/hast": "^3.0.5",
         "@vercel/blob": "3.0.0",

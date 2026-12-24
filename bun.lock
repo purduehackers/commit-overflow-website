@@ -7,7 +7,7 @@
       "dependencies": {
         "@astrojs/vercel": "^9.0.4",
         "@libsql/client": "0.18.0",
-        "@purduehackers/discord-markdown-utils": "^0.0.4",
+        "@purduehackers/discord-markdown-utils": "^0.0.5",
         "@resvg/resvg-js": "^2.6.2",
         "@types/hast": "^3.0.5",
         "@vercel/blob": "3.0.0",
@@ -339,7 +339,7 @@
 
     "@prettier/parse-srcset": ["@prettier/parse-srcset@3.1.0", "", {}, "sha512-FIRv2rZotO9NP/r66taYqD1zICpPiBbrECqjKV/xqNotqDxF7fLzzUeK+1RSRx9Tenk0DajR/GcRmTJ2qtHaKQ=="],
 
-    "@purduehackers/discord-markdown-utils": ["@purduehackers/discord-markdown-utils@0.0.4", "", { "dependencies": { "mdast-util-gfm-autolink-literal": "^2.0.1", "micromark-extension-gfm-autolink-literal": "^2.1.0", "unist-util-visit": "^5.1.0" }, "peerDependencies": { "remark-parse": "^11.0.0", "typescript": "^5", "unified": "^11.0.0" } }, "sha512-f/yWwsx+QYeHr131GaossW/K6o0d/g2d/gJrujEgxdVpprvQmompwaNyMM4dEjzIaa/MmvAXD9iLDy9fdgy7Og=="],
+    "@purduehackers/discord-markdown-utils": ["@purduehackers/discord-markdown-utils@0.0.5", "", { "dependencies": { "mdast-util-gfm-autolink-literal": "^2.0.1", "micromark-extension-gfm-autolink-literal": "^2.1.0", "unist-util-visit": "^5.1.0" }, "peerDependencies": { "remark-parse": "^11.0.0", "typescript": "^5", "unified": "^11.0.0" } }, "sha512-WXnyizviivPGl22t5Yz1HmYS6DLnEAMgJxEAv8nod/Kf2DsqItXmoVLvAOLdQ8bBKi+Yj3PHLzCabJnxSP5+Xw=="],
 
     "@resvg/resvg-js": ["@resvg/resvg-js@2.6.2", "", { "optionalDependencies": { "@resvg/resvg-js-android-arm-eabi": "2.6.2", "@resvg/resvg-js-android-arm64": "2.6.2", "@resvg/resvg-js-darwin-arm64": "2.6.2", "@resvg/resvg-js-darwin-x64": "2.6.2", "@resvg/resvg-js-linux-arm-gnueabihf": "2.6.2", "@resvg/resvg-js-linux-arm64-gnu": "2.6.2", "@resvg/resvg-js-linux-arm64-musl": "2.6.2", "@resvg/resvg-js-linux-x64-gnu": "2.6.2", "@resvg/resvg-js-linux-x64-musl": "2.6.2", "@resvg/resvg-js-win32-arm64-msvc": "2.6.2", "@resvg/resvg-js-win32-ia32-msvc": "2.6.2", "@resvg/resvg-js-win32-x64-msvc": "2.6.2" } }, "sha512-xBaJish5OeGmniDj9cW5PRa/PtmuVU3ziqrbr5xJj901ZDN4TosrVaNZpEiLZAxdfnhAe7uQ7QFWfjPe9d9K2Q=="],
 
