@@ -1,0 +1,1 @@
+ALTER TABLE `project` ADD `mentions` text;

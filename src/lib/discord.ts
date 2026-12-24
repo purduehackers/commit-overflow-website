@@ -43,11 +43,28 @@ const attachment = z.object({
 });
 // The pinned announcement is a forum thread, but never a project.
 export const announcementThread = "1581764114433450064";
+const displayName = z.string().trim().min(1).max(100);
+const mentions = z.object({
+    users: z.record(snow, displayName),
+    channels: z.record(snow, displayName),
+    roles: z.record(
+        snow,
+        z.object({
+            name: displayName,
+            color: z
+                .string()
+                .regex(/^#[0-9a-f]{6}$/i)
+                .optional(),
+        }),
+    ),
+});
+export type Mentions = z.infer<typeof mentions>;
 export const snapshot = z.object({
     guild: z.literal(guild),
     forum: z.literal(forum),
     thread: snow.refine((id) => id !== announcementThread),
     owner: snow,
+    mentions: mentions.optional(),
     observed: z.number().int().positive(),
 
     avatarHash: z
@@ -158,6 +175,7 @@ export async function ingest(
                         synced: data.observed,
                         subject: null,
                         avatarHash: null,
+                        mentions: null,
                         displayName: null,
                         previousHandle: null,
                         description: "",
@@ -204,6 +222,7 @@ export async function ingest(
             .set({
                 synced: data.observed,
                 avatarHash: data.avatarHash,
+                mentions: data.mentions,
                 ...change,
                 ...(!existing?.edited ? { title: data.title } : {}),
             })

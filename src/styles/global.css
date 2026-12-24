@@ -444,8 +444,7 @@ footer {
 .introBlock h1 {
     margin-bottom: 6px;
 }
-.pre,
-.postBody > p {
+.pre {
     white-space: pre-wrap;
 }
 dl {
@@ -492,7 +491,7 @@ dl {
     border-left: 2px solid var(--line);
     padding-left: 16px;
 }
-.post time {
+.post header time {
     white-space: nowrap;
 }
 .postBody {
@@ -509,8 +508,70 @@ dl {
     top: 0;
     color: var(--muted);
 }
-.postBody > p {
+.markdown {
+    min-width: 0;
     max-width: 760px;
+    overflow-wrap: anywhere;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+    margin: 0;
+    font:
+        bold 1em/1.4 "Fira Code",
+        monospace;
+    text-transform: none;
+}
+.markdown h1 {
+    font-size: 1.3em;
+}
+.markdown h2 {
+    font-size: 1.15em;
+}
+.markdown :is(ol, ul, blockquote) {
+    margin: 0;
+    padding-left: 1.6em;
+}
+.markdown li::marker {
+    color: var(--green);
+}
+.markdown blockquote {
+    border-left: 3px solid var(--pine);
+    padding-left: 1em;
+}
+.markdown > * + *,
+.markdown blockquote > * + * {
+    margin-top: 0.7em;
+}
+.markdown code,
+.markdown .discord-timestamp {
+    font: inherit;
+    background: var(--line);
+    padding: 0 0.25em;
+}
+.markdown pre {
+    overflow-x: auto;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+}
+.markdown pre code {
+    background: none;
+    padding: 0;
+}
+.markdown :is(.discord-user, .discord-channel, .discord-role, .discord-command) {
+    padding: 0 0.2em;
+    background: color-mix(in srgb, var(--role-color, var(--green)) 18%, var(--bg));
+    color: color-mix(in srgb, var(--role-color, var(--green)) 45%, white);
+}
+.discord-user::before,
+.discord-role::before {
+    content: "@";
+}
+.discord-channel::before {
+    content: "#";
+}
+.markdown .discord-emoji {
+    display: inline-block;
+    height: 1.4em;
+    vertical-align: -0.3em;
 }
 .media {
     display: flex;

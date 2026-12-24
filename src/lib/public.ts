@@ -8,6 +8,7 @@ export type Listing = Pick<
     | "displayName"
     | "handle"
     | "avatarHash"
+    | "mentions"
     | "title"
     | "description"
     | "url"
@@ -34,6 +35,7 @@ async function loadProjects(handle?: string) {
                 handle: projects.handle,
                 displayName: projects.displayName,
                 avatarHash: projects.avatarHash,
+                mentions: projects.mentions,
                 title: projects.title,
                 description: projects.description,
                 url: projects.url,

@@ -50,3 +50,21 @@ The generator looks up the signed-in member's Discord connection each time, even
 Use `/pfp-generator?username=snowpal` to make a PNG for another Purdue Hackers Discord member. The link survives ID sign-in. Use the exact Discord username with or without `@`. The viewer needs a linked Discord account in the server. The other member needs no ID account or project. Omit `username` to use your own picture.
 
 The read-only Discord lookup in `integrations/discord-avatar` runs separately in the bot's Vercel project. In a clean directory linked to the bot project, run `sh build.sh` next to `index.cjs` and deploy the prebuilt output as an isolated preview with `PFP_PREVIEW_KEY` and `PFP_PRODUCTION_KEY` set to independent random secrets. Keep that deployment available. Set the website's sensitive `PFP_LOOKUP_URL` to the deployment-specific share URL for `/api/avatar` and `PFP_LOOKUP_SECRET` to the corresponding signing key. The lookup accepts signed POST requests for 60 seconds and returns only the selected Discord user ID and avatar hash to the server. No Discord token or project-wide protection bypass is needed on the site.
+
+### Discord post Markdown
+
+Normal snapshots can include a top-level `mentions` object shared by all posts.
+Its `users` and `channels` maps associate snowflake IDs with unprefixed names.
+The `roles` map uses the same keys with values like `{"name":"Organizer","color":"#ffb000"}`.
+Color is optional. Each accepted map set replaces the previous one. Send three
+empty maps to clear it. Omitting `mentions` preserves existing lookups.
+
+Run `bun run db:migrate` against the target database before deploying this version.
+Migration 0003 adds nullable JSON storage. Existing rows need no backfill.
+Unresolved mentions show fallback names until a new snapshot supplies them.
+
+Feed and project pages render visible posts from raw Markdown on the server
+with `@purduehackers/discord-markdown-utils` and sanitize the HTML with
+`rehype-sanitize`. Timestamps use Indianapolis time. Custom emoji load from
+Discord's CDN. Markdown images display alt text and attachments render separately.
+The website needs no Discord credentials or API calls for rendering.

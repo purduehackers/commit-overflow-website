@@ -1,5 +1,7 @@
 import { sqliteTable, text, integer, blob, uniqueIndex, index } from "drizzle-orm/sqlite-core";
 
+import type { Mentions } from "./discord";
+
 const id = () => text("id").primaryKey();
 const date = (name: string) => integer(name, { mode: "timestamp_ms" });
 const timestamps = () => ({
@@ -75,6 +77,7 @@ export const projects = sqliteTable(
         handle: text("handle").notNull(),
         previousHandle: text("previous_handle"),
         displayName: text("display_name"),
+        mentions: text("mentions", { mode: "json" }).$type<Mentions>(),
         title: text("title").notNull(),
         description: text("description").notNull().default(""),
         url: text("url"),

@@ -134,7 +134,19 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         handle: "tester",
         displayName: "Taylor",
     };
-    const result = await ingest(frame, profile);
+    const mentions = {
+        users: { [owner]: "Kian" },
+        channels: { [thread]: "general" },
+        roles: { [guild]: { name: "Organizer", color: "#ffb000" } },
+    };
+    for (const invalid of [
+        { users: { bad: "Kian" } },
+        { channels: { [thread]: " " } },
+        { roles: { [guild]: { name: "Role", color: "#abc" } } },
+    ]) {
+        assert(!snapshot.safeParse({ ...frame, mentions: { ...mentions, ...invalid } }).success);
+    }
+    const result = await ingest(snapshot.parse({ ...frame, mentions }), profile);
     assert.deepEqual(result, {
         state: "ok",
         handle: "tester",
@@ -284,6 +296,7 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
         posts: [{ ...frame.posts[0], content: "Edited" }],
     });
     const [edited] = await listings("tester");
+    assert.deepEqual(edited.mentions, mentions);
     assert.equal(edited.title, "Pen plotter");
     assert.equal(edited.avatarHash, "a_" + "2".repeat(32));
     assert.equal(edited.posts[0].content, "Edited");
@@ -292,7 +305,16 @@ await test("Discord snapshot → ID claim → public edit → resync, unmark and
     form.set("choice", "remove");
     assert.equal(await saveProject(match, form), null);
     assert.equal(coverUrl((await listings())[0]), undefined);
-    await ingest({ ...frame, observed: frame.observed + 2, avatarHash: null, posts: [] });
+    const empty = { users: {}, channels: {}, roles: {} };
+    await ingest({
+        ...frame,
+        mentions: empty,
+        observed: frame.observed + 2,
+        avatarHash: null,
+        posts: [],
+    });
+    assert.equal((await ingest({ ...frame, mentions })).state, "stale");
+    assert.deepEqual((await listings())[0].mentions, empty);
     assert.equal((await listings())[0].avatarHash, null);
     const owned = await db.query.projects.findFirst();
     assert(owned);
