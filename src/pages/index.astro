@@ -18,7 +18,11 @@ const updates = Astro.url.searchParams.get("by") === "updates";
 const previews = sample(all, chosen);
 ---
 
-<Layout title="Community" home>
+<Layout
+    title="Community"
+    home
+    description="Build one project over winter break with Purdue Hackers. See what people are making and how to earn a badge by building on 10 different days."
+>
     <section class="intro">
         <div class="between">
             <p>Work on one project for 10 days over break. Post in your Discord thread.</p>

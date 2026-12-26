@@ -32,7 +32,7 @@ const item = project ? (await listings(project.handle))[0] : null;
 const images = threadImages(item?.posts ?? []);
 ---
 
-<Layout title="My project">
+<Layout noindex title="My project">
     {!user ? (
         <section class="section stack">
             <h2>Claim your project</h2>

@@ -27,10 +27,10 @@ const filtered = rows
 const max = limit(Astro.url, 20);
 ---
 
-<Layout title="Community feed">
+<Layout title="Community feed" description="Follow public progress updates from Purdue Hackers building projects over winter break. Browse the Commit Overflow feed by day.">
     <section id="feed">
         <div class="between feedTitle">
-            <h2>Community feed {day && <span class="muted"> / {dateName(day)}</span>}</h2>
+            <h1 class="section-title">Community feed {day && <span class="muted"> / {dateName(day)}</span>}</h1>
             <Pager day={day} counts={counts} reset="All dates" />
         </div>
         <Graph counts={counts} selected={day} />
