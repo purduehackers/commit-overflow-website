@@ -40,15 +40,12 @@ select {
     font: inherit;
     margin: 0;
 }
-h1.section-title,
 h2 {
     text-transform: uppercase;
 }
-h1.section-title span,
 h2 span {
     text-transform: none;
 }
-h1.section-title:before,
 h2:before {
     content: "▓▓ ";
     color: var(--green);

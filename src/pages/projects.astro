@@ -17,7 +17,7 @@ const max = limit(Astro.url, 12);
 <Layout title="Projects" description="Browse winter break projects built by Purdue Hackers. Search the projects or follow a build from its first update.">
     <div class="between section">
         <div class="links">
-            <h1 class="section-title">Projects</h1>
+            <h2>Projects</h2>
             <span class="muted">/</span>
             <a class:list={{ white: !alpha }} href={query(Astro.url, { sort: null, limit: null })}>
                 Recently updated
