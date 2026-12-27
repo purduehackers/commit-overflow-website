@@ -9,6 +9,7 @@ import { recap } from "../lib/dates";
 interface Props {
     title: string;
     home?: boolean;
+    noindex?: boolean;
     description?: string;
     // Link preview image. Defaults to the season artwork.
     image?: { url: string; alt: string };
@@ -16,6 +17,7 @@ interface Props {
 const {
     title,
     home,
+    noindex = false,
     description = "Build one project over winter break with Purdue Hackers. Follow the daily updates from the community.",
     image = {
         url: "/winter.png",
@@ -24,6 +26,7 @@ const {
 } = Astro.props;
 const site = Astro.site ?? Astro.url;
 const pageUrl = new URL(Astro.url.pathname, site).href;
+const pageTitle = home ? "Commit Overflow · Purdue Hackers winter project challenge" : title + " · Commit Overflow";
 const imageUrl = new URL(image.url, site).href;
 const logged = Astro.locals.user;
 const routes = [
@@ -43,7 +46,12 @@ const index = seasonDays.indexOf(today());
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>{title} · Commit Overflow</title>
+        <title>{pageTitle}</title>
+        {noindex ? (
+            <meta name="robots" content="noindex, follow" />
+        ) : (
+            <link rel="canonical" href={pageUrl} />
+        )}
         <meta name="theme-color" content="#0d0d0d" />
         <link rel="icon" href="/favicon.png" />
         <link
@@ -56,7 +64,7 @@ const index = seasonDays.indexOf(today());
         <meta name="description" content={description} />
         <meta property="og:site_name" content="Commit Overflow" />
         <meta property="og:type" content="website" />
-        <meta property="og:title" content={title} />
+        <meta property="og:title" content={pageTitle} />
         <meta property="og:description" content={description} />
         <meta property="og:url" content={pageUrl} />
         <meta property="og:image" content={imageUrl} />
