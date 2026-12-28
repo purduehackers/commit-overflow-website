@@ -40,6 +40,7 @@ Tests use temporary databases, a local OpenID provider and fixtures. They make n
    - `http://localhost:4321/api/auth/callback/purduehackers`
    - `https://commit.purduehackers.com/api/auth/callback/purduehackers`
 4. Set `COMMIT_OVERFLOW_SECRET` on the site using a separate random value of at least 32 characters. After checking sign-in, thread matching and the production endpoint, configure the identical key on Wack Hacker's supervisor. This enables live Discord actions. Leave the key out of untrusted previews and the repository.
+5. For a separate read-only agent, set a different random key of at least 32 characters as `COMMIT_OVERFLOW_READER_SECRET` on the site and `COMMIT_OVERFLOW_SECRET` on the agent. This key can only sign `profile` and `community` requests. Keep the original key on the Discord gateway. The endpoint refuses requests if both keys match.
 
 The footer and old archive URL lead to the [2025 recap](https://blog.purduehackers.com/posts/commit-overflow-2025). The old D1, Discord login and receipt code remains in Git history. This season has no checkpoint, visibility, or wrap-up flow.
 
